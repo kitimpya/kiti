@@ -1,0 +1,232 @@
+import { CONFIG } from './config.js';
+import { icon } from './icons.js';
+import { t, applyI18n, getLang, setLang } from './i18n.js';
+
+export const $ = (s, r = document) => r.querySelector(s);
+export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const initials = n => String(n || '?').replace(/[^A-Za-z' ]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+export const fmt = n => Number(n || 0).toLocaleString('en-KE');
+
+// ---------------------------------------------------------------- storage helpers
+const store = {
+  get(k, d = null) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  sget(k) { try { return sessionStorage.getItem(k); } catch { return null; } },
+  sset(k, v) { try { sessionStorage.setItem(k, v); } catch {} }
+};
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+  const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
+
+// ---------------------------------------------------------------- API
+let sb = null, sbLoading = null;
+export async function supa() {
+  if (sb) return sb;
+  if (!sbLoading) sbLoading = import(CONFIG.SUPABASE_JS).then(m => {
+    sb = m.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' } });
+    return sb;
+  });
+  return sbLoading;
+}
+const hasSessionHint = () => { try { return Object.keys(localStorage).some(k => k.startsWith('sb-') && k.endsWith('-auth-token')); } catch { return false; } };
+
+export async function rpc(name, args = {}, { auth = false } = {}) {
+  if (auth || hasSessionHint()) {
+    const client = await supa();
+    const { data, error } = await client.rpc(name, args);
+    if (error) throw new Error(error.message);
+    return data;
+  }
+  const r = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: CONFIG.SUPABASE_KEY, Authorization: `Bearer ${CONFIG.SUPABASE_KEY}` },
+    body: JSON.stringify(args)
+  });
+  if (!r.ok) { let m = 'Request failed'; try { m = (await r.json()).message || m; } catch {} throw new Error(m); }
+  return r.json();
+}
+const cache = new Map();
+export function cached(key, fn, ttl = 60000) {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.t < ttl) return hit.p;
+  const p = fn().catch(e => { cache.delete(key); throw e; });
+  cache.set(key, { t: Date.now(), p });
+  return p;
+}
+
+let settingsP = null;
+export function settings() {
+  if (!settingsP) settingsP = rpc('kiti_settings').then(s => s.settings || {}).catch(() => ({ daily_reveal_time: CONFIG.REVEAL_FALLBACK, public_voting_enabled: false }));
+  return settingsP;
+}
+
+// ---------------------------------------------------------------- auth
+export async function currentUser() {
+  if (!hasSessionHint()) return null;
+  const client = await supa();
+  const { data } = await client.auth.getSession();
+  return data.session?.user || null;
+}
+
+// ---------------------------------------------------------------- UI: toast and sheets
+let toastTimer;
+export function toast(msg) {
+  let el = $('#toast');
+  if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); document.body.append(el); }
+  el.textContent = msg; el.hidden = false; clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 3800);
+}
+export function sheet(html, { onOpen } = {}) {
+  const d = document.createElement('dialog');
+  d.innerHTML = `<div class="sheet" role="document">${html}</div>`;
+  d.addEventListener('click', e => { if (e.target === d) d.close(); });
+  d.addEventListener('close', () => d.remove());
+  d.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => d.close()));
+  document.body.append(d);
+  d.showModal();
+  onOpen?.(d);
+  return d;
+}
+
+// ---------------------------------------------------------------- theme and language
+export function initTheme() {
+  const btn = $('#themeBtn');
+  const apply = th => {
+    document.documentElement.dataset.theme = th;
+    if (btn) { btn.innerHTML = icon(th === 'light' ? 'moon' : 'sun'); btn.setAttribute('aria-label', t('theme')); }
+    const m = $('meta[name="theme-color"]'); if (m) m.content = th === 'light' ? '#f3eee3' : '#0e0c13';
+  };
+  apply(document.documentElement.dataset.theme || 'light');
+  btn?.addEventListener('click', () => {
+    const th = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    store.set('kiti-theme', th); apply(th);
+  });
+}
+export function initLang(onChange) {
+  const btn = $('#langBtn');
+  const paint = () => { if (btn) { btn.textContent = t('langCode'); btn.setAttribute('aria-label', t('lang')); } };
+  applyI18n(); paint();
+  btn?.addEventListener('click', () => { setLang(getLang() === 'sw' ? 'en' : 'sw'); paint(); onChange?.(); });
+}
+
+// ---------------------------------------------------------------- live statistics (server-backed)
+export function initStats() {
+  const onlineEl = $('#statOnline'), visitsEl = $('#statVisits');
+  if (!onlineEl && !visitsEl) return;
+  let session = store.sget('kiti-session');
+  if (!session) { session = uuid(); store.sset('kiti-session', session); }
+  let visitor = store.get('kiti-visitor');
+  if (!visitor) { visitor = uuid(); store.set('kiti-visitor', visitor); }
+  let timer = null, first = true;
+  const paint = s => {
+    if (onlineEl) onlineEl.textContent = fmt(s.online);
+    if (visitsEl) visitsEl.textContent = fmt(s.visits_total);
+    const today = $('#statToday'); if (today) today.textContent = fmt(s.visits_today);
+  };
+  const beat = async () => {
+    try { paint(await rpc('kiti_heartbeat', { p_session: session, p_visitor: visitor, p_page_view: first })); first = false; }
+    catch { /* keep last numbers; never invent them */ }
+  };
+  const start = () => { if (!timer) { beat(); timer = setInterval(beat, 30000); } };
+  const stop = () => { clearInterval(timer); timer = null; };
+  document.addEventListener('visibilitychange', () => document.hidden ? stop() : start());
+  window.addEventListener('pagehide', () => {
+    try {
+      fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/kiti_leave`, { method: 'POST', keepalive: true,
+        headers: { 'Content-Type': 'application/json', apikey: CONFIG.SUPABASE_KEY, Authorization: `Bearer ${CONFIG.SUPABASE_KEY}` },
+        body: JSON.stringify({ p_session: session }) });
+    } catch {}
+  });
+  if (!document.hidden) start();
+  return { session };
+}
+export const sessionId = () => store.sget('kiti-session');
+
+// ---------------------------------------------------------------- shared sheets
+export function openSupport() {
+  const m = CONFIG.MPESA;
+  const mpesa = m && m.number
+    ? `<p><b>M-Pesa ${m.type === 'paybill' ? 'Paybill' : 'Till'}:</b> ${esc(m.number)}${m.account ? ` · Account: ${esc(m.account)}` : ''}${m.name ? ` · ${esc(m.name)}` : ''}</p>`
+    : `<p class="dim small">M-Pesa donation details will appear here once the account has been verified.</p>`;
+  sheet(`
+    <p class="label">${icon('hand-heart', 'sm')} keep kiti free</p>
+    <h3>${esc(t('support'))}</h3>
+    <p>KITI.CO.KE is free to use. There are no subscriptions, paid votes, paid rankings or paid verification, and there never will be.</p>
+    <p>Voluntary donations and clearly labelled, nonpolitical sponsorships help pay for hosting. Money never affects how contests, aspirants or results are treated.</p>
+    ${mpesa}
+    <p class="small dim">Sponsorship enquiries: use <a href="/contact/">the contact form</a>.</p>
+    <div class="row"><button class="btn" data-close>${esc(t('close'))}</button></div>`);
+}
+
+export function openReport({ targetType = 'site', targetRef = location.pathname, title = '' } = {}) {
+  sheet(`
+    <p class="label">${icon('flag', 'sm')} corrections and reports</p>
+    <h3>${esc(t('report'))}</h3>
+    <p>${title ? `About: <b>${esc(title)}</b>. ` : ''}Tell us what is wrong and, if you can, link to an official source. We review every message.</p>
+    <form id="reportForm" class="grid" style="display:grid;gap:10px">
+      <label>Type
+        <select name="kind"><option value="correction">Correction</option><option value="report">Report content</option><option value="takedown">Removal request</option><option value="other">Other message</option></select>
+      </label>
+      <label>Message
+        <textarea name="message" rows="4" minlength="5" maxlength="2000" required></textarea>
+      </label>
+      <label>Contact (optional, only if you want a reply)
+        <input name="contact" maxlength="200" autocomplete="email">
+      </label>
+      <p class="small dim">Do not include ID numbers or anyone's private information. See the <a href="/privacy/">privacy policy</a>.</p>
+      <div class="row"><button type="button" class="btn ghost" data-close>${esc(t('cancel'))}</button><button class="btn lime">${esc(t('send'))}</button></div>
+    </form>`, {
+    onOpen(d) {
+      d.querySelector('#reportForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const f = new FormData(e.target); const btn = e.submitter; btn.disabled = true;
+        try {
+          await rpc('kiti_submit_report', { p_kind: f.get('kind'), p_target_type: targetType, p_target_ref: targetRef,
+            p_message: f.get('message'), p_contact: f.get('contact') || null, p_session: sessionId() });
+          d.close(); toast('Thank you. Your message was received.');
+        } catch (err) { toast(err.message); btn.disabled = false; }
+      });
+    }
+  });
+}
+
+export async function openSignIn(reason = '') {
+  sheet(`
+    <p class="label">${icon('log-in', 'sm')} account</p>
+    <h3>${esc(t('signIn'))}</h3>
+    ${reason ? `<p>${esc(reason)}</p>` : ''}
+    <p>Browsing is open to everyone. You need a verified account to take part in rounds or to manage an aspirant profile. A verified email shows you control that address. It does not prove citizenship or voter registration.</p>
+    <form id="otpForm" style="display:grid;gap:10px">
+      <label>Email address <input type="email" name="email" required autocomplete="email"></label>
+      <button class="btn lime">Email me a sign-in link</button>
+    </form>
+    ${CONFIG.GOOGLE_SIGN_IN ? `<button class="btn" id="googleBtn">Continue with Google</button>` : ''}
+    <p class="small dim">By signing in you agree to the <a href="/terms/">terms</a> and <a href="/privacy/">privacy policy</a>.</p>
+    <div class="row"><button class="btn ghost" data-close>${esc(t('close'))}</button></div>`, {
+    onOpen(d) {
+      d.querySelector('#otpForm').addEventListener('submit', async e => {
+        e.preventDefault(); const btn = e.submitter; btn.disabled = true;
+        try {
+          const client = await supa();
+          const { error } = await client.auth.signInWithOtp({ email: new FormData(e.target).get('email'), options: { emailRedirectTo: `${location.origin}/account/` } });
+          if (error) throw error;
+          d.querySelector('.sheet').innerHTML = `<h3>Check your email</h3><p>We sent you a sign-in link. Open it on this device to continue.</p><div class="row"><button class="btn" data-close>${esc(t('close'))}</button></div>`;
+          d.querySelector('[data-close]').addEventListener('click', () => d.close());
+        } catch (err) { toast(err.message || 'Could not send the link'); btn.disabled = false; }
+      });
+      d.querySelector('#googleBtn')?.addEventListener('click', async () => {
+        const client = await supa();
+        await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${location.origin}/account/` } });
+      });
+    }
+  });
+}
+
+export function initShell({ onLang } = {}) {
+  initTheme();
+  initLang(onLang);
+  initStats();
+  $('#supportBtn')?.addEventListener('click', openSupport);
+  $$('[data-report]').forEach(b => b.addEventListener('click', () => openReport({ targetType: b.dataset.reportType || 'site', targetRef: b.dataset.report, title: b.dataset.reportTitle || '' })));
+}
+export { icon, t };

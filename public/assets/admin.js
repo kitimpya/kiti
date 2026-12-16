@@ -1,0 +1,147 @@
+import { initShell, $, $$, esc, fmt, rpc, supa, currentUser, openSignIn, toast, icon } from './common.js';
+initShell();
+const root = $('#adminRoot');
+const SEATS = ['president', 'governor', 'senator', 'woman_rep', 'mp', 'mca'];
+let roles = [];
+const can = r => roles.includes('admin') || roles.includes(r);
+const call = (fn, args = {}) => rpc(fn, args, { auth: true });
+
+async function boot() {
+  const client = await supa(); await client.auth.getSession();
+  const user = await currentUser();
+  if (!user) { root.innerHTML = `<p>Staff sign-in required.</p><button class="btn lime" id="si">${icon('log-in')}Sign in</button>`; $('#si').onclick = () => openSignIn('Staff sign-in'); return; }
+  const me = await call('kiti_me'); roles = me?.roles || [];
+  if (!roles.length) { root.innerHTML = '<p>This account has no staff role. An administrator must grant one.</p>'; return; }
+  const tabs = [['overview', 'Overview'], ['settings', 'Settings', 'admin'], ['aspirants', 'Aspirants', 'moderator'], ['contests', 'Contests & rounds', 'moderator'], ['leaders', 'Leaders', 'data_editor'], ['reports', 'Reports', 'moderator'], ['import', 'Import report', 'data_editor'], ['audit', 'Audit log', 'admin'], ['roles', 'Roles', 'admin']]
+    .filter(t => !t[2] || can(t[2]) || (t[0] === 'reports' && can('data_editor')));
+  root.innerHTML = `<p class="small dim">Signed in as ${esc(user.email)} · roles: ${roles.map(esc).join(', ')}. Every action is checked on the server and written to the audit log. Ballots and published results cannot be edited.</p>
+    <div class="admin-tabs" role="tablist">${tabs.map(([id, l], i) => `<button class="chip" role="tab" data-tab="${id}" aria-pressed="${i === 0}">${esc(l)}</button>`).join('')}</div>
+    <div id="pane" class="card" style="margin-top:12px"><div class="card-b" id="paneBody"></div></div>`;
+  $$('[data-tab]').forEach(b => b.onclick = () => { $$('[data-tab]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); show(b.dataset.tab); });
+  show(tabs[0][0]);
+}
+const body = () => $('#paneBody');
+const guard = async fn => { try { await fn(); } catch (e) { body().innerHTML = `<p class="dim">${esc(e.message)}</p>`; } };
+
+const views = {
+  async overview() {
+    const o = await call('kiti_admin_overview');
+    body().innerHTML = `<h2>Overview</h2><div class="tbl-wrap"><table class="tbl"><tbody>
+      ${Object.entries(o.counts).map(([k, v]) => `<tr><th>${esc(k.replace(/_/g, ' '))}</th><td>${typeof v === 'object' ? esc(JSON.stringify(v)) : fmt(v)}</td></tr>`).join('')}
+      <tr><th>online now</th><td>${fmt(o.stats.online)}</td></tr><tr><th>visits total</th><td>${fmt(o.stats.visits_total)}</td></tr><tr><th>page views total</th><td>${fmt(o.stats.page_views_total)}</td></tr>
+    </tbody></table></div><h3 style="margin-top:14px">Last 14 days</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Day</th><th>Page views</th><th>Visits</th><th>Unique visitors</th><th>Peak online</th></tr></thead><tbody>
+      ${(o.recent_days || []).map(d => `<tr><td>${esc(d.day)}</td><td>${fmt(d.page_views)}</td><td>${fmt(d.visits)}</td><td>${fmt(d.unique_visitors)}</td><td>${fmt(d.peak_online)}</td></tr>`).join('') || '<tr><td colspan="5">No traffic recorded yet.</td></tr>'}</tbody></table></div>`;
+  },
+  async settings() {
+    const o = await call('kiti_admin_overview'); const s = o.settings;
+    body().innerHTML = `<h2>Settings</h2>
+      <p class="notice">${icon('info', 'sm')}<span>Do not enable public voting until the security, privacy (ODPC) and legal reviews in docs/LAUNCH_CHECKLIST.md are signed off.</span></p>
+      <form id="sf" style="display:grid;gap:12px;max-width:520px;margin-top:10px">
+        <label class="check"><input type="checkbox" name="public_voting_enabled" ${s.public_voting_enabled ? 'checked' : ''}> Public voting enabled</label>
+        <label class="check"><input type="checkbox" name="aspirant_registration_enabled" ${s.aspirant_registration_enabled ? 'checked' : ''}> Aspirant registration enabled</label>
+        <label>Daily reveal time (HH:MM, Africa/Nairobi)<input class="field" name="daily_reveal_time" value="${esc(s.daily_reveal_time)}" pattern="[0-2][0-9]:[0-5][0-9]"></label>
+        <label class="check"><input type="checkbox" name="paused" ${s.results_publication_paused?.paused ? 'checked' : ''}> Pause results publication (legal blackout)</label>
+        <label>Pause reason (shown publicly)<input class="field" name="reason" value="${esc(s.results_publication_paused?.reason || '')}"></label>
+        <label>Season label<input class="field" name="season" value="${esc(s.season)}"></label>
+        <button class="btn lime">Save settings</button></form>`;
+    $('#sf').onsubmit = async e => {
+      e.preventDefault(); const f = new FormData(e.target);
+      const changes = [['public_voting_enabled', f.has('public_voting_enabled')], ['aspirant_registration_enabled', f.has('aspirant_registration_enabled')],
+        ['daily_reveal_time', f.get('daily_reveal_time')], ['season', f.get('season')],
+        ['results_publication_paused', { paused: f.has('paused'), reason: f.get('reason') || null, until: null }]];
+      if (f.has('public_voting_enabled') && !s.public_voting_enabled && !confirm('Enable PUBLIC VOTING? Confirm the legal and privacy reviews are complete.')) return;
+      try { for (const [k, v] of changes) if (JSON.stringify(s[k]) !== JSON.stringify(v)) await call('kiti_admin_set_setting', { p_key: k, p_value: v }); toast('Settings saved.'); views.settings(); }
+      catch (err) { toast(err.message); }
+    };
+  },
+  async aspirants() {
+    const list = await call('kiti_admin_aspirants', { p_status: 'pending' });
+    body().innerHTML = `<h2>Pending aspirants (${list.length})</h2>${list.length ? list.map(a => `<div class="person" style="align-items:flex-start"><div class="who"><strong>${esc(a.name)}</strong>
+      <small>${esc(a.party)} · ${esc(a.contest.seat)} · ${esc(a.contest.area)} · ${esc(new Date(a.created_at).toLocaleString('en-KE'))}</small>
+      <p class="small" style="margin-top:6px">${esc(a.manifesto)}</p>${a.bio ? `<p class="small dim">${esc(a.bio)}</p>` : ''}</div>
+      <div class="actions"><button class="btn sm lime" data-a="approved" data-id="${a.id}">Approve</button><button class="btn sm" data-a="verified" data-id="${a.id}">Approve + verified</button><button class="btn sm hot" data-a="rejected" data-id="${a.id}">Reject</button></div></div>`).join('') : '<p class="dim">Nothing waiting.</p>'}`;
+    $$('[data-a]', body()).forEach(b => b.onclick = async () => {
+      const verified = b.dataset.a === 'verified'; const decision = verified ? 'approved' : b.dataset.a;
+      const note = prompt('Note for the audit log (optional)') ?? null;
+      try { await call('kiti_admin_review_aspirant', { p_id: b.dataset.id, p_decision: decision, p_verified: verified, p_note: note }); toast('Saved.'); views.aspirants(); } catch (e) { toast(e.message); }
+    });
+  },
+  async contests() {
+    const list = await call('kiti_admin_contests');
+    const isAdmin = can('admin');
+    body().innerHTML = `<h2>Contests</h2>
+      ${isAdmin ? `<form id="cf" class="actions" style="margin:10px 0"><select class="field" name="seat" style="width:auto">${SEATS.map(s => `<option>${s}</option>`).join('')}</select>
+        <input class="field" name="area" placeholder="Area code: KE, 047, C274, W1403" style="width:220px" required>
+        <input class="field" name="min" type="number" min="1" value="50" style="width:110px" title="Minimum ballots for an elimination">
+        <button class="btn lime">Create contest</button></form>` : ''}
+      ${list.map(c => `<div class="card" style="margin:10px 0"><div class="card-b">
+        <p class="label">${esc(c.seat)} · ${esc(c.season)} · ${esc(c.status)}</p><h3>${esc(c.area)} <span class="dim small">${esc(c.area_code)}</span></h3>
+        <p class="small dim">${c.aspirants} approved aspirants in the race · minimum ${c.min_ballots_to_eliminate} ballots to eliminate</p>
+        ${isAdmin ? `<div class="actions" style="margin-top:8px">
+          <select class="field" data-status="${c.id}" style="width:auto">${['draft', 'registration', 'active', 'completed', 'archived'].map(s => `<option ${s === c.status ? 'selected' : ''}>${s}</option>`).join('')}</select>
+          <input class="field" type="datetime-local" data-open="${c.id}" style="width:auto" title="Opens (your local time)">
+          <input class="field" type="datetime-local" data-close="${c.id}" style="width:auto" title="Closes (your local time)">
+          <button class="btn sm" data-newround="${c.id}">Create round</button></div>` : ''}
+        <div class="tbl-wrap"><table class="tbl" style="margin-top:8px"><thead><tr><th>#</th><th>Status</th><th>Opens</th><th>Closes</th><th>Ballots</th><th>Outcome</th><th></th></tr></thead><tbody>
+        ${(c.rounds || []).map(r => `<tr><td>${r.number}</td><td>${esc(r.status)}</td><td>${esc(new Date(r.opens_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' }))}</td><td>${esc(new Date(r.closes_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' }))}</td><td>${r.total_ballots ?? '–'}</td><td>${esc(r.outcome || '')}</td>
+          <td>${isAdmin ? (r.status === 'draft' ? `<button class="btn sm" data-ropen="${r.id}">Open</button>` : r.status === 'open' ? `<button class="btn sm" data-rclose="${r.id}">Close & count</button>` : r.status === 'closed' ? `<button class="btn sm lime" data-rpub="${r.id}">Publish</button>` : '') : ''}</td></tr>`).join('') || '<tr><td colspan="7">No rounds yet.</td></tr>'}
+        </tbody></table></div></div></div>`).join('') || '<p class="dim">No contests yet.</p>'}`;
+    $('#cf')?.addEventListener('submit', async e => { e.preventDefault(); const f = new FormData(e.target);
+      try { await call('kiti_admin_create_contest', { p_seat: f.get('seat'), p_area_code: f.get('area').trim(), p_min_ballots: +f.get('min') }); toast('Contest created (draft).'); views.contests(); } catch (err) { toast(err.message); } });
+    $$('[data-status]').forEach(s => s.onchange = async () => { try { await call('kiti_admin_set_contest_status', { p_contest: s.dataset.status, p_status: s.value }); toast('Status saved.'); } catch (e) { toast(e.message); } });
+    $$('[data-newround]').forEach(b => b.onclick = async () => {
+      const id = b.dataset.newround; const o = $(`[data-open="${id}"]`).value, c = $(`[data-close="${id}"]`).value;
+      if (!o || !c) { toast('Set opening and closing times.'); return; }
+      try { await call('kiti_admin_create_round', { p_contest: id, p_opens_at: new Date(o).toISOString(), p_closes_at: new Date(c).toISOString() }); toast('Round created (draft).'); views.contests(); } catch (e) { toast(e.message); }
+    });
+    const act = (sel, fn, msg) => $$(sel).forEach(b => b.onclick = async () => { if (!confirm(msg)) return; try { const r = await call(fn, { p_round: b.dataset[Object.keys(b.dataset)[0]] }); toast(typeof r === 'string' ? r : 'Done.'); views.contests(); } catch (e) { toast(e.message); } });
+    act('[data-ropen]', 'kiti_admin_open_round', 'Open this round for voting?');
+    act('[data-rclose]', 'kiti_admin_close_round', 'Close and count this round? This cannot be undone.');
+    act('[data-rpub]', 'kiti_admin_publish_round', 'Publish these results? Published results are locked.');
+  },
+  async leaders(filter = 'review') {
+    const list = await call('kiti_admin_leaders', { p_filter: filter });
+    body().innerHTML = `<h2>Leaders</h2><div class="tabs">${['review', 'unclassified', 'public', 'all'].map(f => `<button class="chip" data-f="${f}" aria-pressed="${f === filter}">${f}</button>`).join('')}</div>
+      <p class="small dim" style="margin:8px 0">${list.length} records. Edits are audited. Verify against parliament.go.ke, orpp.or.ke or the Kenya Gazette before marking verified.</p>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Row</th><th>Name</th><th>Office</th><th>Class</th><th>Area</th><th>Party</th><th>Notes</th><th></th></tr></thead><tbody>
+      ${list.slice(0, 300).map(l => `<tr><td>${l.source_row}</td><td>${esc(l.display_name)}<br><small class="dim">${esc(l.source_name)}</small></td><td>${esc(l.office || '')}</td><td>${esc(l.record_class)}${l.is_public ? ' · public' : ''}</td><td>${esc(l.constituency || '')} ${esc(l.county || '')}</td><td>${esc(l.party || '')}</td><td class="small">${esc(l.review_notes || '')}</td>
+        <td><button class="btn sm" data-edit="${l.source_row}">Edit</button></td></tr>`).join('')}</tbody></table></div>`;
+    $$('[data-f]', body()).forEach(b => b.onclick = () => guard(() => views.leaders(b.dataset.f)));
+    $$('[data-edit]', body()).forEach(b => b.onclick = async () => {
+      const l = list.find(x => String(x.source_row) === b.dataset.edit);
+      const record_class = prompt('record_class (current_officeholder, former_officeholder, historical_record, appointed_official, unclassified)', l.record_class); if (record_class === null) return;
+      const is_public = confirm('Show this record publicly? OK = yes, Cancel = no');
+      const source_url = prompt('Official source URL (optional)', l.source_url || '') ?? '';
+      const review_notes = prompt('Review notes (empty clears the under-review flag)', l.review_notes || '') ?? l.review_notes;
+      const verified = confirm('Mark as verified against the official source? OK = yes');
+      try { await call('kiti_admin_update_leader', { p_source_row: l.source_row, p_patch: { record_class, is_public, source_url: source_url || null, review_notes, verified } }); toast('Saved.'); views.leaders(filter); } catch (e) { toast(e.message); }
+    });
+  },
+  async reports(status = 'open') {
+    const list = await call('kiti_admin_reports', { p_status: status });
+    body().innerHTML = `<h2>Reports</h2><div class="tabs">${['open', 'reviewing', 'resolved', 'rejected'].map(s => `<button class="chip" data-s="${s}" aria-pressed="${s === status}">${s}</button>`).join('')}</div>
+      ${list.map(r => `<div class="person" style="align-items:flex-start"><div class="who"><strong>#${r.id} · ${esc(r.kind)} · ${esc(r.target_type)}: ${esc(r.target_ref)}</strong>
+        <small>${esc(new Date(r.created_at).toLocaleString('en-KE'))}${r.contact ? ' · contact: ' + esc(r.contact) : ''}</small><p class="small" style="margin-top:6px;white-space:pre-wrap">${esc(r.message)}</p>${r.resolution ? `<p class="small dim">Resolution: ${esc(r.resolution)}</p>` : ''}</div>
+        <div class="actions">${['reviewing', 'resolved', 'rejected'].map(s => `<button class="btn sm" data-r="${r.id}" data-st="${s}">${s}</button>`).join('')}</div></div>`).join('') || '<p class="dim" style="margin-top:10px">Nothing here.</p>'}`;
+    $$('[data-s]', body()).forEach(b => b.onclick = () => guard(() => views.reports(b.dataset.s)));
+    $$('[data-r]', body()).forEach(b => b.onclick = async () => { const res = prompt('Resolution note') ?? ''; try { await call('kiti_admin_resolve_report', { p_id: +b.dataset.r, p_status: b.dataset.st, p_resolution: res }); toast('Saved.'); views.reports(status); } catch (e) { toast(e.message); } });
+  },
+  async import() {
+    const r = await call('kiti_admin_import_report');
+    body().innerHTML = `<h2>Import report</h2><pre class="code">${esc(JSON.stringify(r, null, 2))}</pre>`;
+  },
+  async audit() {
+    const list = await call('kiti_admin_audit', { p_limit: 200 });
+    body().innerHTML = `<h2>Audit log</h2><div class="tbl-wrap"><table class="tbl"><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Target</th><th>Details</th></tr></thead><tbody>
+      ${list.map(a => `<tr><td>${esc(new Date(a.created_at).toLocaleString('en-KE'))}</td><td>${esc(a.actor || 'system')}</td><td>${esc(a.action)}</td><td>${esc(a.target || '')}</td><td class="small"><code>${esc(JSON.stringify(a.details))}</code></td></tr>`).join('') || '<tr><td colspan="5">No events yet.</td></tr>'}</tbody></table></div>`;
+  },
+  async roles() {
+    body().innerHTML = `<h2>Staff roles</h2><p class="small dim">The person must have signed in once. Roles: admin, moderator, data_editor.</p>
+      <form id="rf" class="actions" style="margin-top:10px"><input class="field" name="email" type="email" placeholder="email" required style="width:260px"><select class="field" name="role" style="width:auto"><option>moderator</option><option>data_editor</option><option>admin</option></select>
+      <button class="btn lime" name="op" value="grant">Grant</button><button class="btn hot" name="op" value="revoke">Revoke</button></form>`;
+    $('#rf').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target);
+      try { await call('kiti_admin_grant_role', { p_email: f.get('email'), p_role: f.get('role'), p_revoke: e.submitter.value === 'revoke' }); toast('Saved.'); } catch (err) { toast(err.message); } };
+  }
+};
+const show = id => guard(() => views[id]());
+boot().catch(e => { root.innerHTML = `<p class="dim">${esc(e.message)}</p>`; });

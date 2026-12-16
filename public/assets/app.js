@@ -1,0 +1,382 @@
+import { $, $$, esc, initials, fmt, rpc, cached, settings, toast, sheet, openSignIn, openReport, currentUser, initShell, icon, t } from './common.js';
+import { KenyaMap, loadCounties, loadConstituencies, loadWards } from './map.js';
+
+const SEATS = [
+  { id: 'president', icon: 'landmark', level: 'country' },
+  { id: 'governor', icon: 'building', level: 'county' },
+  { id: 'senator', icon: 'scale', level: 'county' },
+  { id: 'woman_rep', icon: 'user-round', level: 'county' },
+  { id: 'mp', icon: 'users', level: 'constituency' },
+  { id: 'mca', icon: 'map-pin', level: 'ward' }
+];
+const COUNTY_SEATS = ['governor', 'senator', 'woman_rep'];
+const slug = s => String(s).toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+const state = { seat: 'president', county: null, constituency: null, ward: null, lastCountySeat: 'governor' };
+let AREAS = null, map = null, clockTimer = null, renderToken = 0;
+
+// ---------------------------------------------------------------- area index
+async function areas() {
+  if (AREAS) return AREAS;
+  const raw = await fetch('/data/areas.json').then(r => r.json());
+  const byCode = new Map();
+  raw.counties.forEach(([c, n]) => byCode.set(c, { code: c, level: 'county', name: n, county: c }));
+  raw.constituencies.forEach(([c, n, k]) => byCode.set('C' + c, { code: 'C' + c, level: 'constituency', name: n, county: k }));
+  raw.wards.forEach(([c, n, k]) => { const cs = byCode.get('C' + k); byCode.set('W' + c, { code: 'W' + c, level: 'ward', name: n, constituency: 'C' + k, county: cs?.county }); });
+  AREAS = { byCode, list: [...byCode.values()] };
+  return AREAS;
+}
+const areaName = code => code === 'KE' ? t('kenya') : (AREAS?.byCode.get(code)?.name || code);
+
+// ---------------------------------------------------------------- URL state
+function readHash() {
+  const q = new URLSearchParams(location.hash.slice(1) || location.search.slice(1));
+  const seat = q.get('seat'); const area = q.get('area');
+  if (seat && SEATS.some(s => s.id === seat)) state.seat = seat;
+  if (area && AREAS?.byCode.has(area)) {
+    const a = AREAS.byCode.get(area);
+    if (a.level === 'county') { state.county = a.code; }
+    if (a.level === 'constituency') { state.county = a.county; state.constituency = a.code; }
+    if (a.level === 'ward') { state.county = a.county; state.constituency = a.constituency; state.ward = a.code; }
+    if (!seat) state.seat = a.level === 'county' ? 'governor' : a.level === 'constituency' ? 'mp' : 'mca';
+  }
+}
+function writeHash() {
+  const area = contestArea();
+  const q = new URLSearchParams({ seat: state.seat }); if (area && area !== 'KE') q.set('area', area);
+  history.replaceState(null, '', '#' + q.toString());
+}
+function contestArea() {
+  const lvl = SEATS.find(s => s.id === state.seat).level;
+  return lvl === 'country' ? 'KE' : lvl === 'county' ? state.county : lvl === 'constituency' ? state.constituency : state.ward;
+}
+
+// ---------------------------------------------------------------- seat cards
+function renderSeats() {
+  $('#seats').innerHTML = SEATS.map((s, i) => `
+    <button class="seat" type="button" data-seat="${s.id}" aria-pressed="${state.seat === s.id}">
+      <span class="tag">${esc(t('seat'))} ${String(i + 1).padStart(2, '0')}</span>
+      ${icon(s.icon)}
+      <span class="nm">${esc(t(s.id))}</span>
+    </button>`).join('');
+  $$('#seats .seat').forEach(b => b.addEventListener('click', () => chooseSeat(b.dataset.seat)));
+}
+function chooseSeat(id) {
+  state.seat = id;
+  if (COUNTY_SEATS.includes(id)) state.lastCountySeat = id;
+  renderSeats(); update();
+}
+
+// ---------------------------------------------------------------- map
+const mapNames = f => {
+  const prefix = f.constituency ? 'W' : f.county ? 'C' : '';
+  return AREAS?.byCode.get(prefix + f.code)?.name || f.name;
+};
+async function drawMap() {
+  const tip = $('#mapTip'), loading = $('#mapLoading');
+  loading.hidden = false; loading.textContent = t('loading');
+  try {
+    const counties = await loadCounties();
+    if (!state.county) {
+      map.render({ main: counties, level: 'country', labels: true, selected: null });
+    } else {
+      const cty = counties.find(f => f.code === state.county);
+      const consts = (await loadConstituencies()).filter(f => f.county === state.county);
+      if (!state.constituency) {
+        map.render({ main: consts, ctx: counties.filter(f => f.code !== state.county), ctxClick: f => pickArea(f.code),
+          level: 'county', labels: true, fitTo: cty?.bbox });
+      } else {
+        const wards = (await loadWards(state.county)).filter(f => 'C' + f.constituency === state.constituency);
+        const cs = consts.find(f => 'C' + f.code === state.constituency);
+        map.render({ main: wards, ctx: consts.filter(f => 'C' + f.code !== state.constituency), ctxClick: f => pickArea('C' + f.code),
+          level: 'constituency', labels: true, selected: state.ward ? state.ward.slice(1) : null, fitTo: cs?.bbox });
+      }
+    }
+    loading.hidden = true;
+    tip.textContent = !state.county ? 'Tap a county' : !state.constituency ? 'Tap a constituency' : 'Tap a ward';
+  } catch {
+    loading.innerHTML = `${esc(t('mapError'))} <button class="btn sm" id="mapRetry">${esc(t('retry'))}</button>`;
+    $('#mapRetry')?.addEventListener('click', drawMap);
+  }
+}
+function pickArea(code) {
+  const a = AREAS.byCode.get(code); if (!a) return;
+  if (a.level === 'county') { state.county = a.code; state.constituency = null; state.ward = null; if (!COUNTY_SEATS.includes(state.seat)) state.seat = state.lastCountySeat; }
+  if (a.level === 'constituency') { state.county = a.county; state.constituency = a.code; state.ward = null; state.seat = 'mp'; }
+  if (a.level === 'ward') { state.county = a.county; state.constituency = a.constituency; state.ward = a.code; state.seat = 'mca'; }
+  renderSeats(); update({ redraw: true });
+}
+function onMapPick(f, level) {
+  if (level === 'country') pickArea(f.code);
+  else if (level === 'county') pickArea('C' + f.code);
+  else pickArea('W' + f.code);
+}
+function goUp(level) {
+  if (level === 'country') { state.county = state.constituency = state.ward = null; state.seat = 'president'; }
+  if (level === 'county') { state.constituency = state.ward = null; if (!COUNTY_SEATS.includes(state.seat)) state.seat = state.lastCountySeat; }
+  if (level === 'constituency') { state.ward = null; state.seat = 'mp'; }
+  renderSeats(); update({ redraw: true });
+}
+function renderCrumbs() {
+  const parts = [['country', 'KE']];
+  if (state.county) parts.push(['county', state.county]);
+  if (state.constituency) parts.push(['constituency', state.constituency]);
+  if (state.ward) parts.push(['ward', state.ward]);
+  $('#crumbs').innerHTML = parts.map(([lvl, code], i) => {
+    const last = i === parts.length - 1;
+    const label = esc(areaName(code)) + (lvl === 'county' ? ' County' : '');
+    return (i ? '<span class="sep" aria-hidden="true">›</span>' : '') +
+      (last ? `<span aria-current="location">${label}</span>` : `<button type="button" data-up="${lvl}">${label}</button>`);
+  }).join('');
+  $$('#crumbs [data-up]').forEach(b => b.addEventListener('click', () => goUp(b.dataset.up)));
+}
+
+// ---------------------------------------------------------------- search
+function initSearch() {
+  const input = $('#areaSearch'), list = $('#searchResults'); let items = [], active = -1;
+  const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); active = -1; };
+  const paint = () => {
+    list.innerHTML = items.map((a, i) => `<li role="option"><button type="button" data-i="${i}" aria-selected="${i === active}">
+      <span>${esc(a.name)}</span><small>${a.level === 'county' ? 'County' : a.level === 'constituency' ? 'Constituency · ' + esc(areaName(a.county)) : 'Ward · ' + esc(areaName(a.constituency))}</small></button></li>`).join('');
+    list.hidden = !items.length; input.setAttribute('aria-expanded', String(!!items.length));
+    $$('button', list).forEach(b => b.addEventListener('click', () => { pickArea(items[+b.dataset.i].code); input.value = ''; close(); }));
+  };
+  input.addEventListener('input', async () => {
+    const q = input.value.trim().toLowerCase(); if (q.length < 2) { items = []; paint(); return; }
+    const { list: all } = await areas();
+    const rank = { county: 0, constituency: 1, ward: 2 };
+    items = all.filter(a => a.name.toLowerCase().includes(q))
+      .sort((a, b) => (a.name.toLowerCase().startsWith(q) ? 0 : 1) - (b.name.toLowerCase().startsWith(q) ? 0 : 1) || rank[a.level] - rank[b.level] || a.name.localeCompare(b.name))
+      .slice(0, 12);
+    active = -1; paint();
+  });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(active + 1, items.length - 1); paint(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(active - 1, 0); paint(); }
+    else if (e.key === 'Enter' && items.length) { e.preventDefault(); pickArea(items[Math.max(active, 0)].code); input.value = ''; close(); }
+    else if (e.key === 'Escape') close();
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('.search')) close(); });
+}
+
+// ---------------------------------------------------------------- contest panel
+const OFFICE_FOR_SEAT = { president: 'president', governor: 'governor', senator: 'senator', woman_rep: 'woman_rep', mp: 'mp', mca: 'mca' };
+function personRow(p, { contestant = false, voting = null } = {}) {
+  const logo = p.party_logo ? `<img class="plogo" src="${esc(p.party_logo)}" alt="" width="20" height="20" loading="lazy">` : '';
+  const link = p.slug ? `<a href="/leaders/${esc(p.slug)}/">${esc(p.name)}</a>` : `<strong>${esc(p.name)}</strong>`;
+  const badges = contestant
+    ? `<span class="badge ${p.verification === 'verified' ? 'ok' : ''}">${esc(p.verification === 'verified' ? t('verified') : t('selfRegistered'))}</span>`
+    : `<span class="badge">${esc(t('officeholderNote'))}</span>${p.under_review ? `<span class="badge warn">${esc(t('underReview'))}</span>` : ''}`;
+  let votes = '';
+  if (contestant && voting) {
+    const mine = voting.mine; const dis = !voting.enabled || !!mine;
+    votes = `<div class="votes" role="group" aria-label="${esc(p.name)}">
+      <button class="btn sm vote in" data-vote="in" data-id="${esc(p.id)}" data-name="${esc(p.name)}" ${dis ? 'disabled' : ''} aria-pressed="${mine?.aspirant_id === p.id && mine?.choice === 'in'}">${icon('arrow-up')}${esc(t('voteIn'))}</button>
+      <button class="btn sm vote out" data-vote="out" data-id="${esc(p.id)}" data-name="${esc(p.name)}" ${dis ? 'disabled' : ''} aria-pressed="${mine?.aspirant_id === p.id && mine?.choice === 'out'}">${icon('arrow-down')}${esc(t('voteOut'))}</button>
+    </div>`;
+  }
+  return `<li class="person">
+    <div class="avatar">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : esc(initials(p.name))}</div>
+    <div class="who">${link}<small>${logo}${esc(p.party || 'Party not recorded')}${badges}</small></div>${votes}</li>`;
+}
+
+function nextReveal(hhmm) {
+  const [h, m] = String(hhmm || '20:00').split(':').map(Number);
+  const now = Date.now(); const nairobi = new Date(now + 3 * 3600e3);
+  let target = Date.UTC(nairobi.getUTCFullYear(), nairobi.getUTCMonth(), nairobi.getUTCDate(), h, m) - 3 * 3600e3;
+  if (target <= now) target += 86400e3;
+  return target;
+}
+function startClock(target, label) {
+  clearInterval(clockTimer);
+  $('#clockLabel').textContent = label;
+  const tick = () => {
+    const s = Math.max(0, Math.floor((target - Date.now()) / 1000));
+    $('#clock').textContent = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(x => String(x).padStart(2, '0')).join(':');
+    if (s === 0) { clearInterval(clockTimer); update(); }
+  };
+  tick(); clockTimer = setInterval(tick, 1000);
+}
+
+async function renderContest() {
+  const token = ++renderToken;
+  const seat = state.seat, lvl = SEATS.find(s => s.id === seat).level, area = contestArea();
+  const scope = { country: 'nationalContest', county: 'countyContest', constituency: 'constituencyContest', ward: 'wardContest' }[lvl];
+  $('#eyebrow').textContent = t(scope);
+  $('#countyTabs').hidden = !COUNTY_SEATS.includes(seat);
+  $$('#countyTabs .chip').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.seat === seat)));
+  const body = $('#contestBody');
+  if (!area) {
+    $('#contestTitle').textContent = t(seat + '_l');
+    $('#contestLoc').textContent = '';
+    $('#kRound').textContent = $('#kStatus').textContent = $('#kLeft').textContent = '–';
+    body.innerHTML = `<div class="empty"><b>${esc(t(lvl === 'county' ? 'pickCounty' : lvl === 'constituency' ? 'pickConstituency' : 'pickWard'))}</b>${esc(t('search'))}.</div>`;
+    renderResults(null); startClock(nextReveal((await settings()).daily_reveal_time), t('nextReveal') + ' · EAT');
+    $('#shareBtn').disabled = true; return;
+  }
+  $('#shareBtn').disabled = false;
+  const a = AREAS.byCode.get(area);
+  $('#contestTitle').textContent = `${area === 'KE' ? t('kenya') : areaName(area)} · ${t(seat + '_l')}`;
+  $('#contestLoc').textContent = area === 'KE' ? 'Kenya · national' : lvl === 'county' ? `${areaName(area)} County` :
+    lvl === 'constituency' ? `${areaName(a.county)} County · Constituency` : `${areaName(a.county)} County · ${areaName(a.constituency)} · Ward`;
+  body.innerHTML = `<p class="dim">${esc(t('loading'))}</p>`;
+  const [cfg, contest, info] = await Promise.all([
+    settings(),
+    cached(`contest:${seat}:${area}`, () => rpc('kiti_contest', { p_seat: seat, p_area: area }), 30000).catch(() => null),
+    lvl === 'ward' ? Promise.resolve(null) : cached(`area:${area}`, () => rpc('kiti_area', { p_code: area }), 300000).catch(() => null)
+  ]);
+  if (token !== renderToken) return;
+  const c = contest?.contest, round = contest?.current_round;
+  const votingEnabled = !!contest?.voting_enabled;
+  $('#kRound').textContent = round ? String(round.number).padStart(2, '0') : '–';
+  $('#kStatus').textContent = !c ? 'not open' : round?.is_open ? 'open' : c.status;
+  $('#kLeft').textContent = c ? String(contest.entries.length) : '0';
+
+  let html = '';
+  if (c && contest.entries.length) {
+    let mine = null;
+    if (round?.is_open && await currentUser()) { try { mine = await rpc('kiti_my_ballot', { p_round: round.id }, { auth: true }); } catch {} }
+    html += `<p class="sect-title">${esc(t('contestants'))}</p><ul class="people">${contest.entries.map(p => personRow(p, { contestant: true, voting: { enabled: votingEnabled && round?.is_open, mine } })).join('')}</ul>`;
+    if (!votingEnabled) html += `<p class="feedback dim">${icon('info', 'sm')} ${esc(t('votingOff'))}</p>`;
+    else if (mine) html += `<p class="feedback">${icon('check', 'sm')} Your ballot for round ${round.number} is recorded. Results are hidden until they are published.</p>`;
+  } else {
+    html += `<div class="empty"><b>${esc(t('noRound'))}</b>${esc(t('noRoundBody'))}</div>`;
+  }
+  const office = OFFICE_FOR_SEAT[seat];
+  const holders = (info?.officeholders || []).filter(p => p.office === office);
+  html += `<p class="sect-title">${esc(t('officeholder'))}</p>`;
+  html += holders.length ? `<ul class="people">${holders.map(p => personRow(p)).join('')}</ul>`
+    : `<p class="small dim">${esc(seat === 'mca' ? 'MCA records have not been imported yet.' : t('noOfficeholder'))}</p>`;
+  if (holders.length) html += `<p class="small dim" style="margin-top:6px">Source: KITI leaders file dated ${esc(holders[0].source_date)}. Officeholders are listed for information. Nobody is presented as a 2027 candidate.</p>`;
+  body.innerHTML = html;
+  $$('#contestBody [data-vote]').forEach(b => b.addEventListener('click', () => confirmVote(round, b.dataset.id, b.dataset.name, b.dataset.vote)));
+
+  if (round?.is_open) startClock(new Date(round.closes_at).getTime(), t('closesIn'));
+  else startClock(nextReveal(cfg.daily_reveal_time), `${t('nextReveal')} · ${cfg.daily_reveal_time || '20:00'} EAT`);
+  renderResults(contest);
+}
+
+async function confirmVote(round, id, name, choice) {
+  const user = await currentUser();
+  if (!user) { openSignIn('Sign in with a verified email to take part in this round.'); return; }
+  sheet(`<p class="label">${icon(choice === 'in' ? 'arrow-up' : 'arrow-down', 'sm')} round ${round.number}</p>
+    <h3>${choice === 'in' ? esc(t('voteIn')) : esc(t('voteOut'))}: ${esc(name)}?</h3>
+    <p>You get one ballot per contest per round. It cannot be changed after you submit it. Totals stay hidden until the round's results are published.</p>
+    <label class="check"><input type="checkbox" id="rulesOk" required> I have read the <a href="/methodology/" target="_blank">voting methodology</a> and <a href="/terms/" target="_blank">terms</a>. I understand this is an unofficial activity, not an election or opinion poll.</label>
+    <div class="row"><button class="btn ghost" data-close>${esc(t('cancel'))}</button><button class="btn ${choice === 'in' ? 'lime' : 'hot'}" id="castBtn">Submit ballot</button></div>`, {
+    onOpen(d) {
+      d.querySelector('#castBtn').addEventListener('click', async ev => {
+        if (!d.querySelector('#rulesOk').checked) { toast('Please confirm you have read the rules.'); return; }
+        ev.target.disabled = true;
+        try {
+          await rpc('kiti_accept_terms', {}, { auth: true });
+          await rpc('kiti_cast_ballot', { p_round: round.id, p_aspirant: id, p_choice: choice }, { auth: true });
+          d.close(); toast('Ballot recorded.'); update();
+        } catch (e) { toast(e.message); ev.target.disabled = false; }
+      });
+    }
+  });
+}
+
+function renderResults(contest) {
+  const scope = contest?.contest ? `${$('#contestTitle').textContent}` : 'Select a contest';
+  $('#inScope').textContent = $('#outScope').textContent = scope;
+  const rounds = contest?.published_rounds || [];
+  const inRows = []; const outRows = [];
+  for (const r of rounds) for (const x of r.results || []) {
+    if (x.votes_in > 0) inRows.push({ ...x, round: r.number });
+    if (x.eliminated) outRows.push({ ...x, round: r.number });
+  }
+  inRows.sort((a, b) => b.round - a.round || b.votes_in - a.votes_in);
+  const row = (x, mode) => `<li class="person"><div class="avatar">${esc(initials(x.name))}</div>
+    <div class="who"><strong>${esc(x.name)}</strong><small>${x.party_logo ? `<img class="plogo" src="${esc(x.party_logo)}" alt="" loading="lazy">` : ''}${esc(x.party || '')}
+    · round ${x.round} · ${mode === 'in' ? `${fmt(x.votes_in)} ${esc(t('supportTotal'))}` : `${fmt(x.votes_out)} vote out / ${fmt(x.votes_in)} vote in`}</small></div></li>`;
+  $('#inCount').textContent = String(inRows.length); $('#outCount').textContent = String(outRows.length);
+  $('#inList').innerHTML = inRows.length ? `<ul class="people">${inRows.map(x => row(x, 'in')).join('')}</ul>` : `<div class="empty">${esc(contest?.results_paused ? 'Results publication is paused.' : t('noPublished'))}</div>`;
+  $('#outList').innerHTML = outRows.length ? `<ul class="people">${outRows.map(x => row(x, 'out')).join('')}</ul>` : `<div class="empty">${esc(t('noElim'))}</div>`;
+  $('#history').innerHTML = rounds.length ? `<ul class="history">${rounds.map(r => `<li><b>Round ${r.number}</b> · ${esc(new Date(r.published_at).toLocaleDateString('en-KE', { dateStyle: 'medium', timeZone: 'Africa/Nairobi' }))} · ${fmt(r.total_ballots)} ballots · ${esc(r.outcome || '')}</li>`).join('')}</ul>`
+    : `<div class="empty">${esc(t('noHistory'))}</div>`;
+}
+
+// ---------------------------------------------------------------- join / share
+async function openJoin() {
+  const cfg = await settings();
+  const area = contestArea();
+  const where = area ? `${area === 'KE' ? t('kenya') : areaName(area)} · ${t(state.seat + '_l')}` : 'Choose a seat and area first';
+  if (!cfg.aspirant_registration_enabled) {
+    sheet(`<p class="label">${icon('user-plus', 'sm')} aspirants</p><h3>${esc(t('join'))}</h3>
+      <p>Aspirant registration is free and will open once verification and moderation are ready. Registration never costs money and is separate from ordinary accounts.</p>
+      <p><b>Selected contest:</b> ${esc(where)}</p>
+      <p class="small dim">Registering on KITI is unofficial. It does not register you with the IEBC or a political party, and elimination from a KITI round never affects eligibility in a real election.</p>
+      <div class="row"><a class="btn ghost" href="/methodology/">${esc(t('how'))}</a><button class="btn" data-close>${esc(t('close'))}</button></div>`);
+    return;
+  }
+  const user = await currentUser();
+  if (!user) { openSignIn('Sign in with a verified email to create an aspirant profile.'); return; }
+  const contest = area ? await rpc('kiti_contest', { p_seat: state.seat, p_area: area }) : null;
+  if (!contest?.contest || contest.contest.status !== 'registration') {
+    sheet(`<h3>${esc(t('join'))}</h3><p>${esc(where)} is not accepting aspirants right now.</p><div class="row"><button class="btn" data-close>${esc(t('close'))}</button></div>`); return;
+  }
+  const parties = await cached('parties', () => rpc('kiti_parties'), 3600e3);
+  sheet(`<p class="label">${icon('user-plus', 'sm')} free registration</p><h3>${esc(t('join'))}</h3><p><b>${esc(where)}</b></p>
+    <form id="aspForm" style="display:grid;gap:10px">
+      <label>Name as it should appear <input name="name" maxlength="70" required></label>
+      <label>Party <select name="party"><option value="">Independent</option>${parties.full.map(p => `<option value="${esc(p.certificate)}">${esc(p.name)} (${esc(p.abbreviation)})</option>`).join('')}</select></label>
+      <label>Manifesto (max 300 characters) <textarea name="manifesto" maxlength="300" rows="3"></textarea></label>
+      <label>Short biography (max 1,200 characters) <textarea name="bio" maxlength="1200" rows="4"></textarea></label>
+      <label class="check"><input type="checkbox" required> The information is true, I am the person named, and I accept the <a href="/guidelines/" target="_blank">community guidelines</a>.</label>
+      <p class="small dim">Profiles are reviewed before they appear. Verification by KITI is free.</p>
+      <div class="row"><button type="button" class="btn ghost" data-close>${esc(t('cancel'))}</button><button class="btn lime">Submit for review</button></div>
+    </form>`, {
+    onOpen(d) {
+      d.querySelector('#aspForm').addEventListener('submit', async e => {
+        e.preventDefault(); const f = new FormData(e.target); const cert = f.get('party') || null;
+        const pname = cert ? parties.full.find(p => p.certificate === cert)?.abbreviation : 'Independent';
+        try {
+          await rpc('kiti_register_aspirant', { p_contest: contest.contest.id, p_display_name: f.get('name'), p_party: pname, p_party_certificate: cert, p_manifesto: f.get('manifesto') || '', p_bio: f.get('bio') || null }, { auth: true });
+          d.close(); toast('Profile submitted for review.');
+        } catch (err) { toast(err.message); }
+      });
+    }
+  });
+}
+async function share() {
+  const url = location.href; const text = `KITI.CO.KE · ${$('#contestTitle').textContent} · unofficial`;
+  try {
+    if (navigator.share) await navigator.share({ title: 'KITI.CO.KE', text, url });
+    else { await navigator.clipboard.writeText(`${text} ${url}`); toast('Link copied.'); }
+  } catch {}
+}
+
+// ---------------------------------------------------------------- orchestration
+function update({ redraw = false } = {}) {
+  writeHash(); renderCrumbs(); renderContest();
+  if (redraw) drawMap();
+  const area = contestArea();
+  $('#areaPageLink').hidden = !area || area === 'KE' || state.ward;
+  if (area && area !== 'KE' && !state.ward) {
+    const a = AREAS.byCode.get(area);
+    $('#areaPageLink').href = a.level === 'county' ? `/counties/${slug(a.name)}/` : `/constituencies/${slug(a.name)}/`;
+  }
+}
+
+async function main() {
+  initShell({ onLang: () => { renderSeats(); renderCrumbs(); renderContest(); } });
+  renderSeats();
+  await areas();
+  readHash();
+  renderSeats();
+  map = new KenyaMap($('#map'), { onPick: onMapPick, onHover: n => { $('#mapTip').textContent = n || (!state.county ? 'Tap a county' : !state.constituency ? 'Tap a constituency' : 'Tap a ward'); }, names: mapNames });
+  $('#zoomIn').addEventListener('click', () => map.zoom(.7));
+  $('#zoomOut').addEventListener('click', () => map.zoom(1.4));
+  $('#zoomReset').addEventListener('click', () => goUp('country'));
+  $$('#countyTabs .chip').forEach(c => c.addEventListener('click', () => chooseSeat(c.dataset.seat)));
+  $('#joinBtn').addEventListener('click', openJoin);
+  $('#shareBtn').addEventListener('click', share);
+  $('#reportBtn').addEventListener('click', () => openReport({ targetType: 'area', targetRef: contestArea() || 'KE', title: $('#contestTitle').textContent }));
+  initSearch();
+  update({ redraw: true });
+  if (location.hash === '#join') openJoin();
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => drawMap(), 250); });
+}
+main();
