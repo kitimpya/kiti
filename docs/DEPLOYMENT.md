@@ -39,3 +39,7 @@ Leader, county, constituency and party pages are generated at build time. After 
 - `/robots.txt` and `/sitemap.xml` are served. Submit the sitemap in Google Search Console.
 - Response headers include `Content-Security-Policy` and `Strict-Transport-Security`.
 - Sign-in email arrives and returns to `/account/`.
+
+## Build data
+
+`npm run build` reads leaders, parties and areas from the live Supabase RPCs, so Cloudflare Pages builds always use real data. There are no sample fixtures in the repository. The build creates 47 county, 290 constituency and 1,450 ward pages, each with a results simulator, plus the presidential simulator at `/contests/president/`.

@@ -1,4 +1,4 @@
-import { $, $$, esc, initials, fmt, rpc, cached, settings, toast, sheet, openSignIn, openReport, currentUser, initShell, icon, t } from './common.js';
+import { $, $$, esc, initials, fmt, rpc, cached, settings, toast, sheet, openSignIn, openReport, openNominate, currentUser, initShell, icon, t } from './common.js';
 import { KenyaMap, loadCounties, loadConstituencies, loadWards } from './map.js';
 
 const SEATS = [
@@ -361,6 +361,7 @@ function update({ redraw = false } = {}) {
 }
 
 async function main() {
+  document.body.dataset.ownJoin = '1';
   initShell({ onLang: () => { renderSeats(); renderCrumbs(); renderContest(); } });
   renderSeats();
   await areas();
@@ -371,12 +372,12 @@ async function main() {
   $('#zoomOut').addEventListener('click', () => map.zoom(1.4));
   $('#zoomReset').addEventListener('click', () => goUp('country'));
   $$('#countyTabs .chip').forEach(c => c.addEventListener('click', () => chooseSeat(c.dataset.seat)));
-  $('#joinBtn').addEventListener('click', openJoin);
+  $('#joinBtn').addEventListener('click', () => openNominate({ seat: state.seat, area: contestArea() }));
   $('#shareBtn').addEventListener('click', share);
   $('#reportBtn').addEventListener('click', () => openReport({ targetType: 'area', targetRef: contestArea() || 'KE', title: $('#contestTitle').textContent }));
   initSearch();
   update({ redraw: true });
-  if (location.hash === '#join') openJoin();
+  if (location.hash === '#join' || location.hash === '#nominate') openNominate({ seat: state.seat, area: contestArea() });
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => drawMap(), 250); });
 }
 main();

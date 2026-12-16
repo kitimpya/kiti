@@ -1,7 +1,7 @@
 // English and Kiswahili interface strings. Kiswahili draft: please have a native editor review.
 const DICT = {
   en: {
-    online: 'online', visits: 'visits', today: 'today', join: 'Join as aspirant', support: 'Support us',
+    online: 'online', visits: 'visits', today: 'today', join: 'Nominate aspirant', support: 'Support us',
     theme: 'Switch light or dark mode', lang: 'Kiswahili', langCode: 'SW',
     heroSub: 'Every seat matters.', facts: '47 counties. 6 elective positions. Your voice.',
     disclaimer: 'KITI.CO.KE is independent and unofficial. It is not affiliated with the IEBC, does not run elections, and its rounds are not opinion polls or election results.',
@@ -25,7 +25,7 @@ const DICT = {
     seatsLabel: 'Choose an elective seat', published: 'published', eliminatedIn: 'out in round', supportTotal: 'support'
   },
   sw: {
-    online: 'mtandaoni', visits: 'ziara', today: 'leo', join: 'Jiunge kama mwaniaji', support: 'Tuunge mkono',
+    online: 'mtandaoni', visits: 'ziara', today: 'leo', join: 'Pendekeza mwaniaji', support: 'Tuunge mkono',
     theme: 'Badilisha mwanga au giza', lang: 'English', langCode: 'EN',
     heroSub: 'Kila kiti ni muhimu.', facts: 'Kaunti 47. Nyadhifa 6 za kuchaguliwa. Sauti yako.',
     disclaimer: 'KITI.CO.KE ni huru na si rasmi. Haihusiani na IEBC, haiendeshi uchaguzi, na raundi zake si kura za maoni wala matokeo ya uchaguzi.',

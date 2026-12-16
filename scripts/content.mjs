@@ -17,7 +17,13 @@ export const pages = [
 <h2>Data sources</h2>
 <ul><li>Leaders: KITI leaders source file dated 16 December 2026, cross-referenced with the National Assembly members list as at 22 May 2023. Records are being verified against official sources.</li>
 <li>Parties: Office of the Registrar of Political Parties (ORPP) registers.</li>
-<li>Boundaries: American Red Cross ward boundaries (CC BY 4.0) via HDX; IEBC codes via OCHA ROSEA / HDX, processed by DebunkTech kenya-map.</li></ul>`
+<li>Registered voters: IEBC, registered voters per county assembly ward, 2022 general election.</li>
+<li>Official MP portraits: Parliament of Kenya (parliament.go.ke).</li></ul>
+<h2 id="credits">Credits</h2>
+<ul><li>Ward boundaries: American Red Cross, "Administrative Wards in Kenya 1450", licensed CC BY 4.0.</li>
+<li>County, constituency and ward names and codes: Independent Electoral and Boundaries Commission (IEBC), Kenya.</li>
+<li>Party register and symbols: Office of the Registrar of Political Parties.</li>
+<li>Icons: Lucide (ISC licence). Typeface: Bricolage Grotesque (SIL Open Font License).</li></ul>`
   },
   {
     path: '/methodology/', title: 'Voting methodology', label: 'how it works', priority: 0.6,

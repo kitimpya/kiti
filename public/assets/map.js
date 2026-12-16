@@ -101,6 +101,7 @@ export class KenyaMap {
     for (const f of main) {
       const name = this.names(f);
       const p = this.path(f, 'region' + (f.code === selected ? ' sel' : ''), name);
+      p.dataset.code = f.code;
       p.addEventListener('click', () => { if (!this.dragged) this.onPick(f, level); });
       p.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.onPick(f, level); } });
       p.addEventListener('pointerenter', () => this.onHover?.(name));

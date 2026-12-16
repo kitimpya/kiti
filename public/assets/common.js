@@ -222,11 +222,74 @@ export async function openSignIn(reason = '') {
   });
 }
 
+
+// ---------------------------------------------------------------- nominate an aspirant (emailed to the site owner)
+const SEATS_L = [['president', 'President', 'country'], ['governor', 'Governor', 'county'], ['senator', 'Senator', 'county'], ['woman_rep', 'Woman Representative', 'county'], ['mp', 'Member of Parliament', 'constituency'], ['mca', 'Member of County Assembly', 'ward']];
+let areasP = null;
+const areaIndex = () => areasP || (areasP = fetch('/data/areas.json').then(r => r.json()));
+export async function openNominate({ seat = 'governor', area = null } = {}) {
+  const A = await areaIndex();
+  const parties = await cached('parties', () => rpc('kiti_parties'), 3600e3).catch(() => ({ full: [] }));
+  const cOf = code => code?.startsWith('W') ? A.constituencies.find(c => c[0] === (A.wards.find(w => 'W' + w[0] === code) || [])[2])?.[2] : code?.startsWith('C') ? A.constituencies.find(c => 'C' + c[0] === code)?.[2] : code && code !== 'KE' ? code : '';
+  const kOf = code => code?.startsWith('W') ? 'C' + (A.wards.find(w => 'W' + w[0] === code) || [])[2] : code?.startsWith('C') ? code : '';
+  const init = { county: cOf(area) || '', const: kOf(area) || '', ward: area?.startsWith('W') ? area : '' };
+  const opt = (v, l, sel) => `<option value="${esc(v)}" ${sel ? 'selected' : ''}>${esc(l)}</option>`;
+  sheet(`
+    <p class="label">${icon('user-plus', 'sm')} nominate an aspirant</p>
+    <h3>${esc(t('join'))}</h3>
+    <p>Suggest someone you think should be in a KITI contest. Our team reviews every nomination and contacts the person before any profile is published. Nominating is free.</p>
+    <form id="nomForm" style="display:grid;gap:10px">
+      <label>Aspirant's full name <input name="nominee_name" required minlength="2" maxlength="100" autocomplete="off"></label>
+      <label>Seat <select name="seat" id="nomSeat">${SEATS_L.map(([v, l]) => opt(v, l, v === seat)).join('')}</select></label>
+      <label id="nomCountyL">County <select name="county" id="nomCounty"><option value="">Choose a county</option>${A.counties.slice().sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => opt(c, n, c === init.county)).join('')}</select></label>
+      <label id="nomConstL">Constituency <select name="constituency" id="nomConst"></select></label>
+      <label id="nomWardL">Ward <select name="ward" id="nomWard"></select></label>
+      <label>Party <select name="party"><option value="">Independent / not sure</option>${parties.full.map(p => opt(p.abbreviation, `${p.name} (${p.abbreviation})`)).join('')}</select></label>
+      <label>Why should they be considered? (optional) <textarea name="reason" rows="3" maxlength="1500"></textarea></label>
+      <label>Aspirant's phone or email, if you have it (optional) <input name="nominee_contact" maxlength="200"></label>
+      <hr style="border:0;border-top:var(--b) solid var(--line);width:100%">
+      <label>Your name <input name="nominator_name" required minlength="2" maxlength="100" autocomplete="name"></label>
+      <label>Your email <input name="nominator_email" type="email" required maxlength="200" autocomplete="email"></label>
+      <label>Your phone (optional) <input name="nominator_phone" type="tel" maxlength="30" autocomplete="tel"></label>
+      <label class="check"><input type="checkbox" required> The information is accurate to my knowledge, and I agree that KITI may contact me and the person I nominate about this nomination (<a href="/privacy/" target="_blank">privacy policy</a>).</label>
+      <div class="row"><button type="button" class="btn ghost" data-close>${esc(t('cancel'))}</button><button class="btn lime">Send nomination</button></div>
+    </form>`, {
+    onOpen(d) {
+      const seatEl = d.querySelector('#nomSeat'), cEl = d.querySelector('#nomCounty'), kEl = d.querySelector('#nomConst'), wEl = d.querySelector('#nomWard');
+      const fillK = () => { kEl.innerHTML = '<option value="">Choose a constituency</option>' + A.constituencies.filter(c => c[2] === cEl.value).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => opt('C' + c, n, 'C' + c === init.const)).join(''); };
+      const fillW = () => { wEl.innerHTML = '<option value="">Choose a ward</option>' + A.wards.filter(w => 'C' + w[2] === kEl.value).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => opt('W' + c, n, 'W' + c === init.ward)).join(''); };
+      const sync = () => {
+        const lvl = SEATS_L.find(x => x[0] === seatEl.value)[2];
+        d.querySelector('#nomCountyL').hidden = lvl === 'country';
+        d.querySelector('#nomConstL').hidden = !['constituency', 'ward'].includes(lvl);
+        d.querySelector('#nomWardL').hidden = lvl !== 'ward';
+        cEl.required = lvl !== 'country'; kEl.required = ['constituency', 'ward'].includes(lvl); wEl.required = lvl === 'ward';
+      };
+      cEl.onchange = () => { init.const = ''; fillK(); fillW(); }; kEl.onchange = () => { init.ward = ''; fillW(); }; seatEl.onchange = sync;
+      fillK(); fillW(); sync();
+      d.querySelector('#nomForm').addEventListener('submit', async e => {
+        e.preventDefault(); const f = new FormData(e.target); const btn = e.submitter; btn.disabled = true;
+        const lvl = SEATS_L.find(x => x[0] === f.get('seat'))[2];
+        const area_code = lvl === 'country' ? 'KE' : lvl === 'county' ? f.get('county') : lvl === 'constituency' ? f.get('constituency') : f.get('ward');
+        const payload = { nominee_name: f.get('nominee_name'), seat: f.get('seat'), area_code, party: f.get('party'), reason: f.get('reason'),
+          nominee_contact: f.get('nominee_contact'), nominator_name: f.get('nominator_name'), nominator_email: f.get('nominator_email'), nominator_phone: f.get('nominator_phone') };
+        try {
+          const r = await rpc('kiti_submit_nomination', { p: payload, p_session: sessionId() });
+          fetch(`${CONFIG.SUPABASE_URL}/functions/v1/notify-nomination`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CONFIG.SUPABASE_KEY }, body: JSON.stringify({ id: r.id }), keepalive: true }).catch(() => {});
+          d.querySelector('.sheet').innerHTML = `<h3>Thank you</h3><p>Your nomination of <b>${esc(payload.nominee_name)}</b> was received. Our team will review it and may contact you at ${esc(payload.nominator_email)}.</p><div class="row"><button class="btn lime" data-close>${esc(t('close'))}</button></div>`;
+          d.querySelector('[data-close]').addEventListener('click', () => d.close());
+        } catch (err) { toast(err.message); btn.disabled = false; }
+      });
+    }
+  });
+}
+
 export function initShell({ onLang } = {}) {
   initTheme();
   initLang(onLang);
   initStats();
   $('#supportBtn')?.addEventListener('click', openSupport);
+  if (!document.body.dataset.ownJoin) $('#joinBtn')?.addEventListener('click', () => openNominate(window.KITI_NOMINATE || {}));
   $$('[data-report]').forEach(b => b.addEventListener('click', () => openReport({ targetType: b.dataset.reportType || 'site', targetRef: b.dataset.report, title: b.dataset.reportTitle || '' })));
 }
 export { icon, t };

@@ -68,3 +68,23 @@ Public records by office: 285 MPs, 11 nominated MPs, 58 senators, 23 nominated s
 ## Verification status
 
 No record has been independently verified against official sources (`verified_at` is null everywhere). Public pages say "Not yet independently verified" and show the source file and date.
+
+## Update, 17 December 2026
+
+**Owner changes.** `kitikenya254@gmail.com` is the super admin (it holds every role; a trigger stops anyone removing it, and staff cannot grant `super_admin`). The Equitable Party (cert 100) was removed; it had no references. The Mwananchi Party (TMP) and Linda Mwananchi Movement (LMM) were added with the logos the owner supplied. They are marked `owner_added` and the site says they are not on the ORPP registers dated September and November 2026. The owner's DCP image is now the logo for certificate 103.
+
+**Registered voters.** `electoral_areas.registered_voters_2022` comes from IEBC's 2022 *Registered Voters per County Assembly Ward*, summed up to constituencies, counties and the national total (22,091,253). Two wards have no figure in the file.
+
+**National Assembly portraits.** 351 member profiles were read from parliament.go.ke (the listing pages of the National Assembly). 343 had a portrait, which was resized to 240 × 240 WebP and stored in the public `media` bucket under `mps/`. 337 portraits are linked to leader records (`media_assets.kind = 'leader_photo'`, credit "Photo: Parliament of Kenya"):
+
+| Office | Linked |
+|---|---|
+| Member of Parliament | 278 |
+| County Woman Representative | 45 |
+| Nominated MP | 9 |
+| Speaker, Deputy Speaker, Majority and Minority Leaders | 4 |
+| Unclassified record | 1 |
+
+292 matches share the constituency or county as well as the name; 45 matched on two or more name parts and were checked by eye. Six profiles with photos were not linked (a vacant seat, a duplicate profile and MPs with no matching record in the leaders file). The import function and its token were removed afterwards.
+
+**Nominations.** The public "Nominate aspirant" form stores each nomination in `kiti_private.nominations` and emails it to the owner through Resend (edge function `notify-nomination`). An end-to-end test on 17 December 2026 was delivered to the owner's inbox; the test row was deleted. Nominations are reviewed in the admin dashboard; nothing is published automatically.

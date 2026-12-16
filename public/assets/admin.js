@@ -12,7 +12,7 @@ async function boot() {
   if (!user) { root.innerHTML = `<p>Staff sign-in required.</p><button class="btn lime" id="si">${icon('log-in')}Sign in</button>`; $('#si').onclick = () => openSignIn('Staff sign-in'); return; }
   const me = await call('kiti_me'); roles = me?.roles || [];
   if (!roles.length) { root.innerHTML = '<p>This account has no staff role. An administrator must grant one.</p>'; return; }
-  const tabs = [['overview', 'Overview'], ['settings', 'Settings', 'admin'], ['aspirants', 'Aspirants', 'moderator'], ['contests', 'Contests & rounds', 'moderator'], ['leaders', 'Leaders', 'data_editor'], ['reports', 'Reports', 'moderator'], ['import', 'Import report', 'data_editor'], ['audit', 'Audit log', 'admin'], ['roles', 'Roles', 'admin']]
+  const tabs = [['overview', 'Overview'], ['settings', 'Settings', 'admin'], ['aspirants', 'Aspirants', 'moderator'], ['contests', 'Contests & rounds', 'moderator'], ['leaders', 'Leaders', 'data_editor'], ['nominations', 'Nominations', 'moderator'], ['reports', 'Reports', 'moderator'], ['import', 'Import report', 'data_editor'], ['audit', 'Audit log', 'admin'], ['roles', 'Roles', 'admin']]
     .filter(t => !t[2] || can(t[2]) || (t[0] === 'reports' && can('data_editor')));
   root.innerHTML = `<p class="small dim">Signed in as ${esc(user.email)} · roles: ${roles.map(esc).join(', ')}. Every action is checked on the server and written to the audit log. Ballots and published results cannot be edited.</p>
     <div class="admin-tabs" role="tablist">${tabs.map(([id, l], i) => `<button class="chip" role="tab" data-tab="${id}" aria-pressed="${i === 0}">${esc(l)}</button>`).join('')}</div>
@@ -24,6 +24,20 @@ const body = () => $('#paneBody');
 const guard = async fn => { try { await fn(); } catch (e) { body().innerHTML = `<p class="dim">${esc(e.message)}</p>`; } };
 
 const views = {
+  async nominations() {
+    const list = await call('kiti_admin_nominations', { p_status: null });
+    const seatName = { president: 'President', governor: 'Governor', senator: 'Senator', woman_rep: 'Woman Rep', mp: 'MP', mca: 'MCA' };
+    body().innerHTML = `<h2>Nominations</h2><p class="small dim">Public nominations of aspirants. Each one is also emailed to the site owner. Marking a nomination converted does not publish anyone: create and approve the aspirant separately once the person consents.</p>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Received</th><th>Nominee</th><th>Seat · area</th><th>Party</th><th>Nominated by</th><th>Status</th><th></th></tr></thead><tbody>
+      ${list.map(n => `<tr><td>${esc(new Date(n.created_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' }))}</td>
+        <td><strong>${esc(n.nominee_name)}</strong>${n.nominee_contact ? `<br><small>${esc(n.nominee_contact)}</small>` : ''}${n.reason ? `<br><small class="dim">${esc(n.reason)}</small>` : ''}</td>
+        <td>${esc(seatName[n.seat] || n.seat)} · ${esc(n.area || n.area_code)}</td><td>${esc(n.party || '—')}</td>
+        <td>${esc(n.nominator_name)}<br><small><a href="mailto:${esc(n.nominator_email)}">${esc(n.nominator_email)}</a>${n.nominator_phone ? ' · ' + esc(n.nominator_phone) : ''}</small></td>
+        <td>${esc(n.status)}${n.notified_at ? '<br><small class="dim">emailed</small>' : ''}</td>
+        <td style="white-space:nowrap">${['contacted', 'converted', 'rejected'].map(st => `<button class="btn ghost sm" data-nom="${n.id}" data-st="${st}">${st}</button>`).join(' ')}</td></tr>`).join('') || '<tr><td colspan="7">No nominations yet.</td></tr>'}
+      </tbody></table></div>`;
+    $$('[data-nom]').forEach(b => b.onclick = () => guard(async () => { await call('kiti_admin_set_nomination', { p_id: +b.dataset.nom, p_status: b.dataset.st }); toast('Saved'); views.nominations(); }));
+  },
   async overview() {
     const o = await call('kiti_admin_overview');
     body().innerHTML = `<h2>Overview</h2><div class="tbl-wrap"><table class="tbl"><tbody>

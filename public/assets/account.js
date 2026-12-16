@@ -1,6 +1,5 @@
 import { initShell, $, esc, rpc, supa, currentUser, openSignIn, openReport, toast, icon } from './common.js';
 initShell();
-$('#joinBtn')?.addEventListener('click', () => { location.href = '/#join'; });
 const root = $('#accountRoot');
 
 async function render() {

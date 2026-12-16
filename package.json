@@ -6,7 +6,6 @@
   "engines": { "node": ">=18" },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "build:fixtures": "node scripts/build.mjs --fixtures scripts/fixtures",
     "serve": "python3 -m http.server 8080 --directory dist"
   }
 }

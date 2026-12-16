@@ -25,17 +25,14 @@ public/                 static assets copied to dist/
 scripts/
   build.mjs             static generator: pages, SEO, sitemap, robots, headers, redirects
   content.mjs           about, methodology and draft legal pages
-  fixtures/             small sample data for offline builds
 supabase/migrations/    every database change since the staging foundation
 docs/                   API, deployment, security, import report, launch checklist
-legacy/prototype-v6.html  the previous single-file prototype, kept for reference
 ```
 
 ## Build
 
 ```bash
 npm run build            # fetches public data from Supabase and generates dist/
-npm run build:fixtures   # offline build with scripts/fixtures
 npm run serve            # serve dist/ on http://localhost:8080
 ```
 
@@ -51,4 +48,4 @@ No npm dependencies. Node 18 or newer.
 
 ## Attribution
 
-Ward geometry: American Red Cross, "Administrative Wards in Kenya 1450" (CC BY 4.0) via HDX. County and constituency names/codes: IEBC via OCHA ROSEA / HDX (non-commercial terms, see the launch checklist), processed by [DebunkTech kenya-map](https://github.com/DebunkTech/kenya-map). Party register and symbols: Office of the Registrar of Political Parties. Icons: Lucide (ISC). Font: Bricolage Grotesque (SIL OFL 1.1).
+Ward geometry: American Red Cross, "Administrative Wards in Kenya 1450" (CC BY 4.0). Names, codes and 2022 registered voters: IEBC. Party register and symbols: ORPP. MP portraits: Parliament of Kenya. Icons: Lucide (ISC). Font: Bricolage Grotesque (SIL OFL 1.1). Full credits are on /about/.

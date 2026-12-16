@@ -1,6 +1,5 @@
 import { initShell, $, esc, fmt, rpc } from './common.js';
 initShell();
-$('#joinBtn')?.addEventListener('click', () => { location.href = '/#join'; });
 const SEAT = { president: 'President', governor: 'Governor', senator: 'Senator', woman_rep: 'Woman Representative', mp: 'Member of Parliament', mca: 'MCA' };
 (async () => {
   const root = $('#resultsRoot');

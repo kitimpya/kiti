@@ -44,3 +44,11 @@ Public voting must stay off (`public_voting_enabled = false`) until every item i
 ## E. Deployment
 
 See docs/DEPLOYMENT.md. Cloudflare and DNS access was not available in this session, so deployment has not been done or verified.
+
+## Added 17 December 2026
+
+- [ ] Verify `kiti.co.ke` in Resend and change the `notify_from` secret to an address on it. Nomination emails currently send from `nominations@tourcompaniesinkenya.co.ke`, the only verified domain on the Resend account.
+- [ ] Get written confirmation from the Parliament of Kenya (or rely on its published reuse terms) for using official portraits, and record it in `media_assets`.
+- [ ] Confirm the registration status of The Mwananchi Party and Linda Mwananchi Movement with ORPP, then replace the `KITI-` placeholder certificates.
+- [ ] Remove the unused Resend key `kiti-nominations-edge-function` from the Resend dashboard (it was replaced by `kiti-nominations-edge-function-2`).
+- [ ] Load MCA records so ward pages can show officeholders.
