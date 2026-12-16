@@ -1,13 +1,51 @@
 # KITI.CO.KE
 
-Independent, unofficial Kenyan civic participation prototype (V6).
+**Kiti ni ya nani? Every seat matters.**
 
-Open `index.html` in a modern browser. Bricolage Grotesque, interactive maps, area-specific contests, fictional aspirants, Vote in / Vote out, revealed results and local activity counters are included.
+An independent, unofficial Kenyan political information and public participation platform. People can explore leaders by county, constituency and ward, compare profiles and take part in clearly labelled unofficial rounds. KITI is not affiliated with the IEBC and does not run elections or opinion polls.
 
-## Status
-Demo only. Profiles, ballots and visit counters are browser-local; no real public voting or global presence is enabled. Supabase project `cdkcgetxhceuuzlrokle` has seven private staging tables, with row-level security enabled and no public access. Do not expose private ballots or service credentials.
+## Status (17 December 2026)
 
-## Map attribution and launch restriction
-American Red Cross, Administrative Wards in Kenya 1450, via HDX; Independent Electoral and Boundaries Commission (IEBC), Kenya, via OCHA ROSEA / HDX. Boundary processing: [DebunkTech kenya-map](https://github.com/DebunkTech/kenya-map/blob/main/data/README.md). Some source data is non-commercial; resolve licensing and verify electoral boundaries before monetizing or launching commercially. This repository is for non-commercial prototype evaluation.
+| Area | State |
+|---|---|
+| Database (Supabase `cdkcgetxhceuuzlrokle`) | Production schema, public read API, ballots, rounds, statistics, moderation, admin and audit are live and tested. |
+| Public voting | **Switched off** (`public_voting_enabled = false`). Do not enable until [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md) is signed off. |
+| Aspirant registration | **Switched off** until moderation staff and verification are ready. |
+| Frontend | Static site built from `public/` and `scripts/` into `dist/`. Tested at mobile, tablet and desktop sizes. |
+| Deployment | Configuration is ready for Cloudflare Pages ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)). Not yet deployed or verified. |
 
-Before public launch: verify map licensing, connect authenticated APIs, test ballot privacy and round scheduling, review electoral polling and privacy obligations, and configure hosting. No subscriptions.
+## Structure
+
+```
+public/                 static assets copied to dist/
+  assets/               kiti.css, app.js (home), map.js, common.js, admin.js, account.js, results.js, icons.js, i18n.js, config.js
+  data/                 counties/constituencies/wards TopoJSON + areas.json (IEBC codes)
+  media/                logo, favicons, social image, party symbols (media/parties/<certificate>.webp)
+  fonts/                Bricolage Grotesque (OFL), Latin subset, weights 400–800
+scripts/
+  build.mjs             static generator: pages, SEO, sitemap, robots, headers, redirects
+  content.mjs           about, methodology and draft legal pages
+supabase/migrations/    every database change since the staging foundation
+docs/                   API, deployment, security, import report, launch checklist
+```
+
+## Build
+
+```bash
+npm run build            # fetches public data from Supabase and generates dist/
+npm run serve            # serve dist/ on http://localhost:8080
+```
+
+No npm dependencies. Node 18 or newer.
+
+## Key documents
+
+- [docs/API.md](docs/API.md): public and staff RPC functions
+- [docs/SECURITY.md](docs/SECURITY.md): security audit and design
+- [docs/IMPORT_REPORT.md](docs/IMPORT_REPORT.md): leaders, parties, logos and areas import results
+- [docs/LAUNCH_CHECKLIST.md](docs/LAUNCH_CHECKLIST.md): legal, privacy and operational blockers
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): Cloudflare Pages and DNS setup
+
+## Attribution
+
+Ward geometry: American Red Cross, "Administrative Wards in Kenya 1450" (CC BY 4.0). Names, codes and 2022 registered voters: IEBC. Party register and symbols: ORPP. MP portraits: Parliament of Kenya. Icons: Lucide (ISC). Font: Bricolage Grotesque (SIL OFL 1.1). Full credits are on /about/.

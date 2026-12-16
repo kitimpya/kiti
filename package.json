@@ -1,0 +1,11 @@
+{
+  "name": "kiti-co-ke",
+  "private": true,
+  "description": "KITI.CO.KE: independent, unofficial Kenyan civic participation platform",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "serve": "python3 -m http.server 8080 --directory dist"
+  }
+}
