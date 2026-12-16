@@ -1,4 +1,24 @@
 import { initShell, $, $$, esc, fmt, rpc, supa, currentUser, openSignIn, toast, icon } from './common.js';
+import { CONFIG } from './config.js';
+
+// Resize an image file to a square WebP (centred, slightly top-weighted for portraits) and return base64.
+async function toWebpB64(file, size = 320, portrait = true) {
+  const bmp = await createImageBitmap(file);
+  const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, size, size);
+  if (portrait) { const s = Math.min(bmp.width, bmp.height); x.drawImage(bmp, (bmp.width - s) / 2, Math.max(0, (bmp.height - s) / 2 * 0.35), s, s, 0, 0, size, size); }
+  else { const k = Math.min(size / bmp.width, size / bmp.height); const w = bmp.width * k, h = bmp.height * k; x.drawImage(bmp, (size - w) / 2, (size - h) / 2, w, h); }
+  const blob = await new Promise(r => c.toBlob(r, 'image/webp', 0.85));
+  const buf = new Uint8Array(await blob.arrayBuffer()); let bin = ''; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode(...buf.subarray(i, i + 8192));
+  return btoa(bin);
+}
+function pickFile() { return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = () => res(i.files[0] || null); i.click(); }); }
+async function uploadMedia(payload) {
+  const { data } = await (await supa()).auth.getSession();
+  const r = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/leader-photo`, { method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: CONFIG.SUPABASE_KEY, Authorization: `Bearer ${data.session?.access_token}` }, body: JSON.stringify(payload) });
+  const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'Upload failed'); return j;
+}
 initShell();
 const root = $('#adminRoot');
 const SEATS = ['president', 'governor', 'senator', 'woman_rep', 'mp', 'mca'];
@@ -12,7 +32,7 @@ async function boot() {
   if (!user) { root.innerHTML = `<p>Staff sign-in required.</p><button class="btn lime" id="si">${icon('log-in')}Sign in</button>`; $('#si').onclick = () => openSignIn('Staff sign-in'); return; }
   const me = await call('kiti_me'); roles = me?.roles || [];
   if (!roles.length) { root.innerHTML = '<p>This account has no staff role. An administrator must grant one.</p>'; return; }
-  const tabs = [['overview', 'Overview'], ['settings', 'Settings', 'admin'], ['aspirants', 'Aspirants', 'moderator'], ['contests', 'Contests & rounds', 'moderator'], ['leaders', 'Leaders', 'data_editor'], ['nominations', 'Nominations', 'moderator'], ['reports', 'Reports', 'moderator'], ['import', 'Import report', 'data_editor'], ['audit', 'Audit log', 'admin'], ['roles', 'Roles', 'admin']]
+  const tabs = [['overview', 'Overview'], ['settings', 'Settings', 'admin'], ['aspirants', 'Aspirants', 'moderator'], ['contests', 'Contests & rounds', 'moderator'], ['leaders', 'Leaders', 'data_editor'], ['parties', 'Party logos', 'data_editor'], ['nominations', 'Nominations', 'moderator'], ['reports', 'Reports', 'moderator'], ['import', 'Import report', 'data_editor'], ['audit', 'Audit log', 'admin'], ['roles', 'Roles', 'admin']]
     .filter(t => !t[2] || can(t[2]) || (t[0] === 'reports' && can('data_editor')));
   root.innerHTML = `<p class="small dim">Signed in as ${esc(user.email)} · roles: ${roles.map(esc).join(', ')}. Every action is checked on the server and written to the audit log. Ballots and published results cannot be edited.</p>
     <div class="admin-tabs" role="tablist">${tabs.map(([id, l], i) => `<button class="chip" role="tab" data-tab="${id}" aria-pressed="${i === 0}">${esc(l)}</button>`).join('')}</div>
@@ -113,22 +133,70 @@ const views = {
     act('[data-rclose]', 'kiti_admin_close_round', 'Close and count this round? This cannot be undone.');
     act('[data-rpub]', 'kiti_admin_publish_round', 'Publish these results? Published results are locked.');
   },
-  async leaders(filter = 'review') {
-    const list = await call('kiti_admin_leaders', { p_filter: filter });
-    body().innerHTML = `<h2>Leaders</h2><div class="tabs">${['review', 'unclassified', 'public', 'all'].map(f => `<button class="chip" data-f="${f}" aria-pressed="${f === filter}">${f}</button>`).join('')}</div>
-      <p class="small dim" style="margin:8px 0">${list.length} records. Edits are audited. Verify against parliament.go.ke, orpp.or.ke or the Kenya Gazette before marking verified.</p>
-      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Row</th><th>Name</th><th>Office</th><th>Class</th><th>Area</th><th>Party</th><th>Notes</th><th></th></tr></thead><tbody>
-      ${list.slice(0, 300).map(l => `<tr><td>${l.source_row}</td><td>${esc(l.display_name)}<br><small class="dim">${esc(l.source_name)}</small></td><td>${esc(l.office || '')}</td><td>${esc(l.record_class)}${l.is_public ? ' · public' : ''}</td><td>${esc(l.constituency || '')} ${esc(l.county || '')}</td><td>${esc(l.party || '')}</td><td class="small">${esc(l.review_notes || '')}</td>
-        <td><button class="btn sm" data-edit="${l.source_row}">Edit</button></td></tr>`).join('')}</tbody></table></div>`;
+  async leaders(filter = 'nophoto') {
+    const [list, parties] = await Promise.all([call('kiti_admin_leaders', { p_filter: filter }), rpc('kiti_parties')]);
+    const opts = parties.full.map(p => `<option value="${esc(p.certificate)}">${esc(p.abbreviation)} · ${esc(p.name)}</option>`).join('');
+    body().innerHTML = `<h2>Leaders</h2><div class="tabs">${[['nophoto', 'public, no photo'], ['review', 'review'], ['unclassified', 'unclassified'], ['public', 'public'], ['all', 'all']].map(([f, l]) => `<button class="chip" data-f="${f}" aria-pressed="${f === filter}">${l}</button>`).join('')}</div>
+      <p class="small dim" style="margin:8px 0">${list.length} records. Edits are audited. Use an official portrait (parliament.go.ke, a county government or State House) and note its source. Verify party membership against orpp.or.ke before changing it.</p>
+      <input class="field" id="lfind" placeholder="Filter by name, county or constituency" style="max-width:360px;margin-bottom:8px">
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Photo</th><th>Name</th><th>Office · area</th><th>Party</th><th>Class</th><th></th></tr></thead><tbody id="lrows"></tbody></table></div>`;
+    const rowHtml = l => `<tr data-q="${esc((l.display_name + ' ' + (l.county || '') + ' ' + (l.constituency || '')).toLowerCase())}">
+      <td>${l.photo ? `<img src="${esc(l.photo)}" alt="" width="44" height="44" style="border-radius:50%;object-fit:cover">` : '<span class="dim small">none</span>'}</td>
+      <td><strong>${esc(l.display_name)}</strong><br><small class="dim">row ${l.source_row} · ${esc(l.source_name)}</small>${l.review_notes ? `<br><small>${esc(l.review_notes)}</small>` : ''}</td>
+      <td>${esc(l.office || '')}<br><small>${esc(l.constituency || '')} ${esc(l.county || '')}</small></td>
+      <td style="white-space:nowrap">${l.party_logo ? `<img class="plogo" src="${esc(l.party_logo)}" alt=""> ` : ''}${esc(l.party_label || l.party || '—')}</td>
+      <td class="small">${esc(l.record_class)}${l.is_public ? ' · public' : ''}</td>
+      <td style="white-space:nowrap"><button class="btn sm" data-photo="${l.source_row}">${icon('user-round', 'sm')}Photo</button>
+        ${l.photo ? `<button class="btn sm ghost" data-nophoto="${l.source_row}">Remove</button>` : ''}
+        <button class="btn sm ghost" data-party="${l.source_row}">Party</button>
+        <button class="btn sm ghost" data-edit="${l.source_row}">Details</button></td></tr>`;
+    $('#lrows').innerHTML = list.slice(0, 500).map(rowHtml).join('') || '<tr><td colspan="6">Nothing here.</td></tr>';
+    $('#lfind').oninput = e => { const q = e.target.value.toLowerCase(); $$('#lrows tr').forEach(tr => tr.hidden = q && !tr.dataset.q?.includes(q)); };
+    const find = id => list.find(x => String(x.source_row) === id);
     $$('[data-f]', body()).forEach(b => b.onclick = () => guard(() => views.leaders(b.dataset.f)));
+    $$('[data-photo]', body()).forEach(b => b.onclick = async () => {
+      const l = find(b.dataset.photo); const file = await pickFile(); if (!file) return;
+      const source = prompt('Where is this photo from? (official page URL)', '') ?? '';
+      try { b.disabled = true; toast('Uploading…'); await uploadMedia({ kind: 'leader', slug: l.slug, image_b64: await toWebpB64(file), source_url: source, credit: source ? `Photo: ${new URL(source).hostname}` : '' }); toast('Photo saved.'); views.leaders(filter); }
+      catch (e) { toast(e.message); b.disabled = false; }
+    });
+    $$('[data-nophoto]', body()).forEach(b => b.onclick = async () => {
+      if (!confirm('Remove this photo from the public record?')) return;
+      try { await call('kiti_admin_remove_photo', { p_source_row: +b.dataset.nophoto }); toast('Photo removed.'); views.leaders(filter); } catch (e) { toast(e.message); }
+    });
+    $$('[data-party]', body()).forEach(b => b.onclick = () => {
+      const l = find(b.dataset.party);
+      const box = document.createElement('div'); box.className = 'card'; box.style.cssText = 'padding:12px;margin:8px 0';
+      box.innerHTML = `<label class="small">Party for ${esc(l.display_name)}<br><select class="field" id="psel"><option value="">Independent / not recorded</option>${opts}</select></label> <button class="btn sm lime" id="psave">Save</button> <button class="btn sm ghost" id="pcancel">Cancel</button>`;
+      b.closest('tr').after(Object.assign(document.createElement('tr'), { innerHTML: '<td colspan="6"></td>' })); b.closest('tr').nextSibling.firstChild.append(box);
+      $('#psel').value = l.party_certificate || '';
+      $('#pcancel').onclick = () => box.closest('tr').remove();
+      $('#psave').onclick = async () => {
+        const cert = $('#psel').value; const p = parties.full.find(x => x.certificate === cert);
+        try { await call('kiti_admin_update_leader', { p_source_row: l.source_row, p_patch: { party_certificate: cert || null, party_label: p ? p.abbreviation : 'Independent' } }); toast('Party saved.'); views.leaders(filter); } catch (e) { toast(e.message); }
+      };
+    });
     $$('[data-edit]', body()).forEach(b => b.onclick = async () => {
-      const l = list.find(x => String(x.source_row) === b.dataset.edit);
+      const l = find(b.dataset.edit);
       const record_class = prompt('record_class (current_officeholder, former_officeholder, historical_record, appointed_official, unclassified)', l.record_class); if (record_class === null) return;
       const is_public = confirm('Show this record publicly? OK = yes, Cancel = no');
       const source_url = prompt('Official source URL (optional)', l.source_url || '') ?? '';
       const review_notes = prompt('Review notes (empty clears the under-review flag)', l.review_notes || '') ?? l.review_notes;
       const verified = confirm('Mark as verified against the official source? OK = yes');
       try { await call('kiti_admin_update_leader', { p_source_row: l.source_row, p_patch: { record_class, is_public, source_url: source_url || null, review_notes, verified } }); toast('Saved.'); views.leaders(filter); } catch (e) { toast(e.message); }
+    });
+  },
+  async parties() {
+    const parties = await rpc('kiti_parties');
+    body().innerHTML = `<h2>Party logos</h2><p class="small dim">Replace a party symbol with the official one from the Registrar's register or the party itself. Changes are audited and appear on the site after the next build.</p>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Logo</th><th>Party</th><th></th></tr></thead><tbody>
+      ${parties.full.map(p => `<tr><td>${p.logo ? `<img src="${esc(p.logo)}" alt="" width="40" height="40" style="object-fit:contain;background:#fff;border-radius:6px">` : '<span class="dim small">none</span>'}</td>
+        <td><strong>${esc(p.abbreviation)}</strong> · ${esc(p.name)}<br><small class="dim">${esc(p.certificate)}</small></td>
+        <td><button class="btn sm" data-logo="${esc(p.slug)}">Upload logo</button></td></tr>`).join('')}</tbody></table></div>`;
+    $$('[data-logo]', body()).forEach(b => b.onclick = async () => {
+      const file = await pickFile(); if (!file) return;
+      try { b.disabled = true; toast('Uploading…'); await uploadMedia({ kind: 'party', slug: b.dataset.logo, image_b64: await toWebpB64(file, 256, false) }); toast('Logo saved.'); views.parties(); }
+      catch (e) { toast(e.message); b.disabled = false; }
     });
   },
   async reports(status = 'open') {

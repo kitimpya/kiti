@@ -2,7 +2,7 @@
 // Nothing is saved and nothing is presented as a poll, prediction or result.
 import { $, $$, esc, fmt, rpc, cached, icon, toast } from './common.js';
 
-const COLORS = ['#c6f432', '#ff6b4a', '#58c8ff', '#ffd23f'];
+const COLORS = ['#74e105', '#ff6b4a', '#58c8ff', '#ffd23f'];
 const SEAT_L = { president: 'President', governor: 'Governor', senator: 'Senator', woman_rep: 'Woman Representative', mp: 'Member of Parliament', mca: 'Member of County Assembly' };
 const enc = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/=+$/, '');
 const dec = s => { try { return JSON.parse(decodeURIComponent(escape(atob(s)))); } catch { return null; } };
@@ -90,9 +90,12 @@ export async function areaSimulator({ root, areaCode, areaName, seats, voters })
 // Article 138(4): winner needs more than half of all votes cast AND at least 25% of the votes in
 // more than half of the counties (24 or more). Otherwise a fresh election (runoff) is held.
 const LEVELS = [['safe', 'Safe', 0.70], ['likely', 'Likely', 0.60], ['leans', 'Leans', 0.55], ['tilt', 'Tilt', 0.52]];
-export async function presidentialSimulator({ root, map, counties, votersByCounty }) {
+export async function presidentialSimulator({ root, map, counties, votersByCounty, preset = [] }) {
   const saved = dec(new URLSearchParams(location.hash.slice(1)).get('psim') || '');
-  const state = saved || { names: ['Candidate A', 'Candidate B'], turnout: 65, assign: {} }; // assign[code] = [candIdx, levelIdx]
+  const base = preset.length >= 2 ? preset.map(p => p.name) : ['Candidate A', 'Candidate B'];
+  const state = saved || { names: [...base], turnout: 65, assign: {} }; // assign[code] = [candIdx, levelIdx]
+  const COL = preset.length >= 2 ? [...preset.map(p => p.color || '#74e105'), ...COLORS.filter(c => !preset.some(p => p.color === c))] : COLORS;
+  const info = i => preset.find(p => p.name === state.names[i]);
   const total = Object.values(votersByCounty).reduce((a, b) => a + b, 0);
 
   function compute() {
@@ -110,7 +113,7 @@ export async function presidentialSimulator({ root, map, counties, votersByCount
   function paintMap() {
     map.gMain.querySelectorAll('path').forEach(p => {
       const code = p.dataset.code; const a = state.assign[code];
-      p.style.fill = a ? COLORS[a[0]] : ''; p.style.fillOpacity = a ? [1, .75, .5, .32][a[1]] : '';
+      p.style.fill = a ? COL[a[0]] : ''; p.style.fillOpacity = a ? [1, .75, .5, .32][a[1]] : '';
     });
   }
   function render() {
@@ -118,9 +121,9 @@ export async function presidentialSimulator({ root, map, counties, votersByCount
     const rows = state.names.map((nm, i) => ({ nm, i, v: r.votes[i], pct: r.cast ? r.votes[i] / r.cast * 100 : 0, q: r.quarter[i] }));
     const winner = rows.find(x => x.pct > 50 && x.q >= 24);
     root.innerHTML = `
-      <div class="simbar big" aria-hidden="true">${rows.map(x => `<span style="width:${x.pct}%;background:${COLORS[x.i]}"></span>`).join('')}<i class="half" title="50% + 1"></i></div>
-      <div class="simtotals">${rows.map(x => `<div style="--c:${COLORS[x.i]}"><i class="swatch"></i><input class="field" data-pname="${x.i}" value="${esc(x.nm)}" maxlength="40" aria-label="Candidate ${x.i + 1} name">
-        <b>${x.pct.toFixed(1)}%</b><small>${fmt(Math.round(x.v))} votes · 25%+ in ${x.q} counties</small></div>`).join('')}</div>
+      <div class="simbar big" aria-hidden="true">${rows.map(x => `<span style="width:${x.pct}%;background:${COL[x.i]}"></span>`).join('')}<i class="half" title="50% + 1"></i></div>
+      <div class="simtotals">${rows.map(x => `<div style="--c:${COL[x.i]}">${info(x.i)?.photo ? `<img class="simphoto" src="${esc(info(x.i).photo)}" alt="" width="44" height="44">` : '<i class="swatch"></i>'}<input class="field" data-pname="${x.i}" value="${esc(x.nm)}" maxlength="40" aria-label="Candidate ${x.i + 1} name">
+        <b>${x.pct.toFixed(1)}%</b><small>${info(x.i)?.party ? `${info(x.i).logo ? `<img class="simlogo" src="${esc(info(x.i).logo)}" alt="" width="16" height="16">` : ''}${esc(info(x.i).party)} · ` : ''}${fmt(Math.round(x.v))} votes · 25%+ in ${x.q} counties</small></div>`).join('')}</div>
       <p class="simverdict">${winner ? `${esc(winner.nm)} wins in the first round on these numbers.` : 'No candidate meets both tests: this scenario goes to a fresh election (runoff).'}</p>
       <p class="small dim">To win in the first round a candidate needs more than half of all votes cast <b>and</b> at least 25% of the votes in at least 24 counties (Constitution, Article 138(4)). ${r.tossups} counties are unassigned and split evenly.</p>
       <div class="actions" style="margin:10px 0">
@@ -130,12 +133,12 @@ export async function presidentialSimulator({ root, map, counties, votersByCount
         <button class="btn sm ghost" type="button" data-preset>${icon('rotate-ccw', 'sm')}Reset map</button>
         <button class="btn sm ghost" type="button" data-pshare>${icon('share-2', 'sm')}Share map</button>
       </div>
-      <p class="small dim">Click a county repeatedly to cycle: ${state.names.map((n, i) => `<span style="color:${COLORS[i]};font-weight:800">■</span> ${esc(n)}`).join(' / ')}, each from Safe (${LEVELS[0][2] * 100}%) to Likely, Leans and Tilt, then back to unassigned. Based on ${fmt(total)} registered voters (IEBC 2022). <b>Simulation only. Not a poll, prediction or result.</b></p>`;
+      <p class="small dim">Click a county repeatedly to cycle: ${state.names.map((n, i) => `<span style="color:${COL[i]};font-weight:800">■</span> ${esc(n)}`).join(' / ')}, each from Safe (${LEVELS[0][2] * 100}%) to Likely, Leans and Tilt, then back to unassigned. Based on ${fmt(total)} registered voters (IEBC 2022). <b>Simulation only. Not a poll, prediction or result.</b>${preset.length >= 2 ? ` The starting match-up is a hypothetical chosen by KITI for illustration; it does not mean either person is a declared candidate.` : ''}</p>`;
     $$('[data-pname]', root).forEach(i => i.onchange = e => { state.names[+e.target.dataset.pname] = e.target.value.trim() || `Candidate ${+e.target.dataset.pname + 1}`; render(); });
     $('[data-pturn]', root).oninput = e => { state.turnout = +e.target.value; render(); $('[data-pturn]', root).focus(); };
     $('[data-padd]', root)?.addEventListener('click', () => { state.names.push(`Candidate ${String.fromCharCode(65 + state.names.length)}`); render(); });
     $('[data-premove]', root)?.addEventListener('click', () => { const k = state.names.length - 1; state.names.pop(); for (const c in state.assign) if (state.assign[c][0] === k) delete state.assign[c]; render(); paintMap(); });
-    $('[data-preset]', root).onclick = () => { state.assign = {}; render(); paintMap(); };
+    $('[data-preset]', root).onclick = () => { state.assign = {}; state.names = [...base]; render(); paintMap(); };
     $('[data-pshare]', root).onclick = async () => {
       const url = `${location.origin}${location.pathname}#psim=${enc(state)}`; history.replaceState(null, '', url);
       try { if (navigator.share) await navigator.share({ title: 'KITI presidential simulation', url }); else { await navigator.clipboard.writeText(url); toast('Map link copied.'); } } catch {}

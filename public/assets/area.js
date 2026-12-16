@@ -49,7 +49,7 @@ async function sim() {
     const names = Object.fromEntries(A.counties);
     const map = new KenyaMap(svg, { onPick: () => {}, names: f => names[f.code] || f.name });
     map.render({ main: counties, level: 'country', labels: true });
-    presidentialSimulator({ root, map, counties, votersByCounty });
+    presidentialSimulator({ root, map, counties, votersByCounty, preset: cfg.preset || [] });
     return;
   }
   areaSimulator({ root, areaCode: cfg.code, areaName: cfg.name, seats: cfg.seats, voters: cfg.voters });

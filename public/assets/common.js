@@ -134,7 +134,7 @@ export function initStats() {
     try {
       fetch(`${CONFIG.SUPABASE_URL}/rest/v1/rpc/kiti_leave`, { method: 'POST', keepalive: true,
         headers: { 'Content-Type': 'application/json', apikey: CONFIG.SUPABASE_KEY, Authorization: `Bearer ${CONFIG.SUPABASE_KEY}` },
-        body: JSON.stringify({ p_session: session }) });
+        body: JSON.stringify({ p_session: visitor }) });
     } catch {}
   });
   if (!document.hidden) start();

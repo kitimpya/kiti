@@ -288,7 +288,7 @@ function renderResults(contest) {
     if (x.eliminated) outRows.push({ ...x, round: r.number });
   }
   inRows.sort((a, b) => b.round - a.round || b.votes_in - a.votes_in);
-  const row = (x, mode) => `<li class="person"><div class="avatar">${esc(initials(x.name))}</div>
+  const row = (x, mode) => `<li class="person"><div class="avatar">${x.photo ? `<img src="${esc(x.photo)}" alt="" loading="lazy">` : esc(initials(x.name))}</div>
     <div class="who"><strong>${esc(x.name)}</strong><small>${x.party_logo ? `<img class="plogo" src="${esc(x.party_logo)}" alt="" loading="lazy">` : ''}${esc(x.party || '')}
     · round ${x.round} · ${mode === 'in' ? `${fmt(x.votes_in)} ${esc(t('supportTotal'))}` : `${fmt(x.votes_out)} vote out / ${fmt(x.votes_in)} vote in`}</small></div></li>`;
   $('#inCount').textContent = String(inRows.length); $('#outCount').textContent = String(outRows.length);

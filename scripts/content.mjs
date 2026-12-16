@@ -57,9 +57,10 @@ export const pages = [
     description: 'How KITI.CO.KE collects, uses and protects personal data under the Kenya Data Protection Act.',
     html: `<p>This policy explains how KITI.CO.KE ("KITI", "we") processes personal data in line with the Data Protection Act (Cap. 411C, formerly No. 24 of 2019) and guidance from the Office of the Data Protection Commissioner (ODPC).</p>
 <h2>What we collect</h2>
-<ul><li><b>Browsing:</b> no account is needed. To count visits and people online, your browser sends a random tab identifier and a random browser identifier. We store only salted hashes. The browser identifier is hashed with the date, so visits cannot be linked across days. We do not store IP addresses or device fingerprints in our database for statistics.</li>
+<ul><li><b>Browsing:</b> no account is needed. To count visits and people online, your browser sends a random browser identifier. We store only salted hashes; several tabs in one browser count as one person online. We do not store IP addresses or device fingerprints in our database for statistics.</li>
 <li><b>Accounts:</b> email address (and phone number if you use phone sign-in), sign-in times and your acceptance of the rules.</li>
 <li><b>Ballots:</b> which aspirant you voted in or out, in which round, and when. A ballot reveals a political opinion, which is sensitive personal data. We store it only to run the round, prevent duplicates and count results.</li>
+<li><b>Network check when voting:</b> to stop repeat voting, each round accepts one ballot per network (IP) address. We keep only a salted one-way hash of the address, tied to that round, never the address itself. People sharing one connection (a household, office or some mobile networks) may find that only one of them can vote in a round.</li>
 <li><b>Aspirant profiles:</b> the information aspirants choose to publish.</li>
 <li><b>Reports and corrections:</b> your message and any contact details you choose to give.</li></ul>
 <h2>How we use it</h2>

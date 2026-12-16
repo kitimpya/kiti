@@ -124,7 +124,7 @@ const crumbLd = items => ({ '@context': 'https://schema.org', '@type': 'Breadcru
 
 const avatar = (p, size = '') => p.photo ? `<span class="avatar photo ${size}" aria-hidden="true"><img src="${esc(p.photo)}" alt="" width="88" height="88" loading="lazy"></span>` : `<span class="avatar ${size}" aria-hidden="true">${esc(initials(p.name))}</span>`;
 function personCard(p) {
-  return `<li><a href="/leaders/${esc(p.slug)}/">${avatar(p)}<span>${esc(p.name)}<small>${esc(OFFICE[p.office] || p.office)}${p.party ? ' · ' + esc(p.party) : ''}${p.under_review ? ' · under review' : ''}</small></span></a></li>`;
+  return `<li><a href="/leaders/${esc(p.slug)}/">${avatar(p)}<span>${esc(p.name)}<small>${esc(OFFICE[p.office] || p.office)}${p.party ? ` · ${p.party_logo ? `<img class="plogo" src="${esc(p.party_logo)}" alt="" width="16" height="16" loading="lazy">` : ''}${esc(p.party)}` : ''}${p.under_review ? ' · under review' : ''}</small></span></a></li>`;
 }
 
 // ---------------------------------------------------------------- pages
@@ -351,15 +351,18 @@ ${members.length ? `<h2>Officeholders recorded under this party</h2><ul class="g
   add('/parties/', layout({ title: 'Registered political parties in Kenya', description: 'All fully and provisionally registered political parties in Kenya, with certificate numbers and symbols, from the ORPP register.', pathname: '/parties/', body, current: '/parties/' }), 0.8);
 }
 
-function contestPages() {
+function contestPages(directory) {
   const seats = [['president', 'President', 'the whole country', 'KE'], ['governor', 'Governor', 'each of the 47 counties'], ['senator', 'Senator', 'each of the 47 counties'], ['woman-representative', 'County Woman Representative', 'each of the 47 counties'], ['member-of-parliament', 'Member of Parliament', 'each of the 290 constituencies'], ['mca', 'Member of County Assembly', 'each of the 1,450 wards']];
   const seatId = { president: 'president', governor: 'governor', senator: 'senator', 'woman-representative': 'woman_rep', 'member-of-parliament': 'mp', mca: 'mca' };
   for (const [s, name, scope] of seats) {
     if (s === 'president') {
-      const cfg = { president: true, code: 'KE', name: 'Kenya', seats: ['president'] };
+      const PARTY_COLOUR = { UDA: '#f2c200', ODM: '#ff7b1c' };
+      const preset = ['william-samoei-ruto', 'edwin-watenya-sifuna'].map(sl => directory.find(p => p.slug === sl)).filter(Boolean)
+        .map(p => ({ name: p.name.replace(/^(\S+) .* (\S+)$/, '$1 $2'), slug: p.slug, party: p.party || '', logo: p.party_logo || '', photo: p.photo || '', color: PARTY_COLOUR[p.party] || '' }));
+      const cfg = { president: true, code: 'KE', name: 'Kenya', seats: ['president'], preset };
       const body = `${crumbs([['/', 'Home'], ['/contests/', 'Contests'], ['/contests/president/', 'President']])}<section class="page"><p class="label">simulation · 47 counties</p><h1>Presidential race simulator</h1>
 <script type="application/json" id="areaData">${JSON.stringify(cfg)}</script>
-<p class="prose">Build your own scenario: click counties to assign them to a candidate and choose how strongly. The tally applies the constitutional test for a first-round win. This is a simulation using 2022 registered voters, not a poll, prediction or result.</p>
+${preset.length === 2 ? `<p class="label">hypothetical match-up: ${esc(preset[0].name)} vs ${esc(preset[1].name)}</p>` : ''}<p class="prose">Build your own scenario: click counties to assign them to a candidate and choose how strongly. The tally applies the constitutional test for a first-round win. This is a simulation using 2022 registered voters, not a poll, prediction or result.</p>
 <div class="actions"><a class="btn lime" href="/#seat=president">${icon('map')}KITI President contest</a></div>
 <article class="card"><div class="mapbox"><svg id="presMap" role="group" aria-label="Simulation map of Kenya's 47 counties"></svg></div><div class="card-b" id="simRoot"><p class="dim">Loading…</p></div></article></section>`;
       add('/contests/president/', layout({ title: 'Presidential race simulator', description: 'Simulate Kenya\'s presidential race county by county using 2022 registered voters and the 50%+1 and 25%-in-24-counties rule.', pathname: '/contests/president/', body, script: '/assets/area.js' }), 0.6);
@@ -395,7 +398,7 @@ async function main() {
   const areas = JSON.parse(await fs.readFile(path.join(ROOT, 'public/data/areas.json'), 'utf8'));
   const data = await loadData();
   console.log(`data source: ${data.source}; leaders: ${data.directory.length}; parties: ${data.parties.full.length}`);
-  homePage(); areaPages(areas, data.directory); leaderPages(data.directory); partyPages(data.parties, data.directory); contestPages(); staticPages();
+  homePage(); areaPages(areas, data.directory); leaderPages(data.directory); partyPages(data.parties, data.directory); contestPages(data.directory); staticPages();
   add('/404.html', layout({ title: 'Page not found', description: 'This page does not exist.', pathname: '/404.html', noindex: true, body: `<section class="page"><h1>Hakuna kiti hapa.</h1><p class="prose">This page does not exist. <a href="/">Go to the map</a>.</p></section>` }), 0, false);
   for (const p of pagesOut) {
     const file = p.pathname.endsWith('.html') ? path.join(OUT, p.pathname) : path.join(OUT, p.pathname, 'index.html');
