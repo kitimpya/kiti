@@ -43,3 +43,17 @@ Leader, county, constituency and party pages are generated at build time. After 
 ## Build data
 
 `npm run build` reads leaders, parties and areas from the live Supabase RPCs, so Cloudflare Pages builds always use real data. There are no sample fixtures in the repository. The build creates 47 county, 290 constituency and 1,450 ward pages, each with a results simulator, plus the presidential simulator at `/contests/president/`.
+
+## HCode
+
+Either setup works:
+
+| Setting | Static (recommended) | With a start command |
+|---|---|---|
+| Install command | leave empty (no dependencies) | leave empty |
+| Build command | `npm run build` | `npm run build` |
+| Output directory | `dist` | `dist` |
+| Start command | **empty** | `npm start` |
+| Release command | empty | empty |
+
+`npm start` runs `scripts/serve.mjs`, a dependency-free Node server that keeps running, listens on `$PORT`, serves `dist/` with clean URLs, and applies `dist/_headers` and `dist/_redirects`. Node 18 or newer.
