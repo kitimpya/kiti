@@ -58,6 +58,7 @@ const icon = (n, c = '') => `<svg class="i ${c}" xmlns="http://www.w3.org/2000/s
 const THEME_INIT = "try{var t=localStorage.getItem('kiti-theme');if(!t){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.dataset.theme=t}catch(e){}";
 const GTM_INIT = `
   window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push({'gtm.start': Date.now(), event: 'gtm.js'});
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
 `;
@@ -72,8 +73,8 @@ function layout({ title, description, pathname, body, jsonld = [], noindex = fal
 <html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
-<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-5BR8WDB9"></script>
 <script>${GTM_INIT}</script>
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-5BR8WDB9"></script>
 <meta name="google-site-verification" content="g7VTs6zxu0ZqweQfjeBftTwfQ4_cNWy8Jc2ohcg42Q8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(fullTitle)}</title>
@@ -485,7 +486,7 @@ async function main() {
   await fs.writeFile(path.join(OUT, 'sitemap.xml'), xml('sitemapindex', index));
   await fs.writeFile(path.join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /account/\n\nSitemap: ${SITE}/sitemap.xml\n`);
   await fs.writeFile(path.join(OUT, 'site.webmanifest'), JSON.stringify({ name: 'KITI.CO.KE', short_name: 'KITI', start_url: '/', display: 'standalone', background_color: '#f3eee3', theme_color: '#f3eee3', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }] }));
-  const csp = [`default-src 'self'`, `script-src 'self' 'sha256-${THEME_HASH}' 'sha256-${GTM_HASH}' https://www.googletagmanager.com/gtm.js https://cdn.jsdelivr.net/npm/`, `script-src-attr 'none'`, `object-src 'none'`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data: https:`, `font-src 'self'`, `connect-src 'self' ${SB_URL} ${SB_URL.replace('https', 'wss')} https://cdn.jsdelivr.net`, `frame-ancestors 'none'`, `base-uri 'none'`, `form-action 'self'`].join('; ');
+  const csp = [`default-src 'self'`, `script-src 'self' 'sha256-${THEME_HASH}' 'sha256-${GTM_HASH}' https://www.googletagmanager.com https://cdn.jsdelivr.net/npm/`, `script-src-attr 'none'`, `object-src 'none'`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data: https:`, `font-src 'self'`, `connect-src 'self' https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com ${SB_URL} ${SB_URL.replace('https', 'wss')} https://cdn.jsdelivr.net`, `frame-ancestors 'none'`, `base-uri 'none'`, `form-action 'self'`].join('; ');
   await fs.writeFile(path.join(OUT, '_headers'), `/*\n  Content-Security-Policy: ${csp}\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()\n  Strict-Transport-Security: max-age=31536000; includeSubDomains\n  X-Frame-Options: DENY\n\n/assets/*\n  Cache-Control: public, max-age=3600, must-revalidate\n/fonts/*\n  Cache-Control: public, max-age=31536000, immutable\n/data/*\n  Cache-Control: public, max-age=86400\n/media/*\n  Cache-Control: public, max-age=604800\n/admin/*\n  X-Robots-Tag: noindex, nofollow\n/account/*\n  X-Robots-Tag: noindex, nofollow\n`);
   await fs.writeFile(path.join(OUT, '_redirects'), `/counties/:slug /counties/:slug/ 301\n/constituencies/:slug /constituencies/:slug/ 301\n/leaders/:slug /leaders/:slug/ 301\n/parties/:slug /parties/:slug/ 301\n/contests/mp /contests/member-of-parliament/ 301\n/contests/woman-rep /contests/woman-representative/ 301\n`);
   console.log(`built ${pagesOut.length} pages, ${urls.length} in sitemap → dist/`);
