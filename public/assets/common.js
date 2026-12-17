@@ -217,6 +217,20 @@ export async function renderPromo() {
   }
 }
 
+// Small, safe text format for admin-edited pages: ## headings, - lists, **bold**, [text](url), blank line = paragraph.
+export function renderText(src) {
+  const inline = t => esc(t)
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/\[([^\]]+)\]\(((?:https?:\/\/|\/|mailto:)[^)\s]+)\)/g, (m, a, u) => `<a href="${u}"${/^https?:/.test(u) ? ' target="_blank" rel="noopener"' : ''}>${a}</a>`);
+  return String(src || '').replace(/\r/g, '').split(/\n{2,}/).map(block => {
+    const lines = block.split('\n').filter(l => l.trim());
+    if (!lines.length) return '';
+    if (/^#{2,3}\s/.test(lines[0]) && lines.length === 1) return `<h2>${inline(lines[0].replace(/^#{2,3}\s+/, ''))}</h2>`;
+    if (lines.every(l => /^\s*[-*]\s+/.test(l))) return `<ul>${lines.map(l => `<li>${inline(l.replace(/^\s*[-*]\s+/, ''))}</li>`).join('')}</ul>`;
+    return lines.map(l => /^#{2,3}\s/.test(l) ? `<h2>${inline(l.replace(/^#{2,3}\s+/, ''))}</h2>` : `<p>${inline(l)}</p>`).join('');
+  }).join('\n');
+}
+
 export function openMenu() {
   const L = document.documentElement.lang === 'sw';
   sheet(`<p class="label">${icon('menu', 'sm')} menu</p>

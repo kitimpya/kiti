@@ -495,3 +495,27 @@ pre.code { background: var(--bg); border: var(--b) solid var(--line-2); border-r
 .vtag.out { background: color-mix(in srgb, #e5512f 15%, transparent); color: #d2421f; }
 #liveList .feed { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); column-gap: 24px; }
 .feed-item .who small { display: block; } .feed-item .who small .plogo { display: inline-block; vertical-align: -3px; margin-right: 4px; }
+/* ---------- admin dashboard ---------- */
+.admin-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.admin-tabs .chip { white-space: nowrap; }
+.bulkbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0 10px; position: sticky; top: 0; background: var(--panel); z-index: 2; }
+.tbl tr.picked td { background: var(--tint); }
+.tbl td { vertical-align: top; }
+.tbl td small { line-height: 1.35; }
+.dnd { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.dnd-row { display: grid; grid-template-columns: 22px 44px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border: var(--b) solid var(--line); border-radius: 12px; background: var(--panel-2); }
+.dnd-row.off { opacity: .55; }
+.dnd-row.dragging { opacity: .4; border-style: dashed; }
+.dnd-row .grip { cursor: grab; color: var(--dim); font-weight: 800; letter-spacing: -2px; user-select: none; }
+.dnd-row .avatar.sm { width: 44px; height: 44px; border-radius: 10px; overflow: hidden; }
+.dnd-row .avatar.sm img { width: 100%; height: 100%; object-fit: cover; }
+.dnd-row .who { display: grid; min-width: 0; }
+.dnd-row .who small { color: var(--dim); }
+.row-act { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.swatch { display: inline-block; width: 22px; height: 22px; border-radius: 6px; background: var(--c); border: 1px solid var(--line-2); }
+@media (max-width: 700px) {
+  .dnd-row { grid-template-columns: 18px 40px 1fr; }
+  .row-act { grid-column: 1 / -1; justify-content: flex-start; }
+}
+main:has(.admin-tabs) .page, main:has(.admin-tabs) .prose { max-width: 1240px; }
+main:has(.admin-tabs) #pane { max-width: none; }

@@ -246,7 +246,7 @@ async function renderContest() {
 
   let html = '';
   const office = OFFICE_FOR_SEAT[seat];
-  const entries = c ? contest.entries.slice().sort((x, y) => (y.verification === 'incumbent') - (x.verification === 'incumbent')) : [];
+  const entries = c ? contest.entries.slice().sort((x, y) => (x.sort_order ?? 100) - (y.sort_order ?? 100)) : [];
   let mine = null;
   if (entries.length && round?.is_open) { try { mine = await cached(`mine:${round.id}`, () => rpc('kiti_my_vote', { p_round: round.id }), 30000); } catch {} }
   if (token !== renderToken) return;
@@ -410,6 +410,11 @@ async function main() {
   $('#joinBtn').addEventListener('click', () => openNominate({ seat: state.seat, area: contestArea() }));
   $('#shareBtn').addEventListener('click', share);
   startLive();
+  settings().then(cfg => {
+    const h = cfg.home_text; if (!h) return;
+    const set = (sel, v) => { const el = $(sel); if (el && v) { el.textContent = v; el.removeAttribute('data-i18n'); } };
+    set('#heroTitle', h.title); set('#heroSub', h.subtitle); set('#heroFacts', h.facts);
+  });
   $('#mapSeat')?.addEventListener('change', paintLive);
   $('#reportBtn').addEventListener('click', () => openReport({ targetType: 'area', targetRef: contestArea() || 'KE', title: $('#contestTitle').textContent }));
   initSearch();

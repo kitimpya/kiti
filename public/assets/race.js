@@ -12,7 +12,7 @@ export async function mountRace(el, { seat, area, county = null, title = null })
     const round = c?.current_round, live = c?.live, open = !!(c?.voting_enabled && round?.is_open);
     const entries = (c?.contest ? c.entries : []).slice();
     const row = id => live?.rows.find(r => r.aspirant_id === id) || { pct: 0, in: 0, out: 0 };
-    entries.sort((a, b) => row(b.id).in - row(a.id).in || (b.verification === 'incumbent') - (a.verification === 'incumbent'));
+    entries.sort((a, b) => row(b.id).in - row(a.id).in || (a.sort_order ?? 100) - (b.sort_order ?? 100));
     let mine = null;
     if (open && entries.length) { try { mine = await cached(`mine:${round.id}`, () => rpc('kiti_my_vote', { p_round: round.id }), 30000); } catch {} }
     const people = entries.map(p => {

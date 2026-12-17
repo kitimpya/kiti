@@ -143,8 +143,8 @@ function homePage() {
 <section class="hero" aria-labelledby="heroTitle">
   <p class="label">${icon('map', 'sm')} kenya · 2026–27 season</p>
   <h1 id="heroTitle">Kiti ni ya nani?</h1>
-  <p class="sub"><mark data-i18n="heroSub">Every seat matters.</mark></p>
-  <p class="facts" data-i18n="facts">47 counties. 6 elective positions. Your voice.</p>
+  <p class="sub"><mark id="heroSub" data-i18n="heroSub">Every seat matters.</mark></p>
+  <p class="facts" id="heroFacts" data-i18n="facts">47 counties. 6 elective positions. Your voice.</p>
 </section>
 <nav class="seats" id="seats" aria-label="Choose an elective seat"></nav>
 <section class="stage">
