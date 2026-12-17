@@ -168,8 +168,9 @@ function personRow(p, { contestant = false, voting = null } = {}) {
   const logo = p.party_logo ? `<img class="plogo" src="${esc(p.party_logo)}" alt="" width="20" height="20" loading="lazy">` : '';
   const page = contestant ? p.leader_slug : p.slug;
   const link = page ? `<a href="/leaders/${esc(page)}/">${esc(p.name)}</a>` : `<strong>${esc(p.name)}</strong>`;
+  const BADGE = { verified: t('verified'), owner_listed: t('ownerListed'), incumbent: t('incumbent') };
   const badges = contestant
-    ? `<span class="badge ${p.verification === 'verified' ? 'ok' : ''}">${esc(p.verification === 'verified' ? t('verified') : p.verification === 'owner_listed' ? t('ownerListed') : p.verification === 'incumbent' ? t('incumbent') : t('selfRegistered'))}</span>`
+    ? (BADGE[p.verification] ? `<span class="badge ${p.verification === 'verified' ? 'ok' : ''}">${esc(BADGE[p.verification])}</span>` : '')
     : `<span class="badge">${esc(t('officeholderNote'))}</span>${p.under_review ? `<span class="badge warn">${esc(t('underReview'))}</span>` : ''}`;
   let votes = '', bar = '';
   if (contestant && voting?.live) {
