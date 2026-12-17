@@ -83,7 +83,7 @@ ${noindex ? '<meta name="robots" content="noindex, nofollow">' : ''}
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <link rel="preload" href="/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/kiti.css">
+<link rel="stylesheet" href="/assets/kiti.css?v=${ASSET_V}">
 <script>try{var t=localStorage.getItem('kiti-theme');if(!t){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.dataset.theme=t}catch(e){}</script>
 ${jsonld.map(j => `<script type="application/ld+json">${JSON.stringify(j).replace(/</g, '\\u003c')}</script>`).join('\n')}
 </head>
@@ -121,7 +121,7 @@ ${body}
   <a href="/leaders/"${pathname.startsWith('/leaders/') ? ' aria-current="page"' : ''}>${icon('users')}<span data-i18n="tabLeaders">Leaders</span></a>
   <button type="button" id="tabMore">${icon('menu')}<span data-i18n="tabMore">Menu</span></button>
 </nav>
-<script type="module" src="${script}"></script>
+<script type="module" src="${script}?v=${ASSET_V}"></script>
 </body>
 </html>`;
 }
@@ -180,7 +180,7 @@ function homePage() {
       </div>
     </div>
     <div class="kpis"><div class="kpi"><b id="kRound">–</b><span data-i18n="round">round</span></div><div class="kpi"><b id="kStatus">–</b><span data-i18n="status">status</span></div><div class="kpi"><b id="kLeft">–</b><span data-i18n="inRace">in the race</span></div></div>
-    <div class="clock"><small id="clockLabel">next daily reveal</small><strong id="clock" class="tnum">--:--:--</strong><small>Africa/Nairobi time</small></div>
+    <div class="clock"><small id="clockLabel">next daily reveal</small><strong id="clock" class="tnum">…</strong><small id="clockTz">Nairobi time</small></div>
     <div class="card-b" id="contestBody"><p class="dim">Loading…</p></div>
     <div class="card-f actions">
       <button class="btn sm ghost" id="shareBtn" type="button">${icon('share-2', 'sm')}<span data-i18n="share">Share</span></button>
@@ -385,9 +385,24 @@ async function copyDir(src, dst) {
     if (e.isDirectory()) await copyDir(s, d); else await fs.copyFile(s, d);
   }
 }
+// Cache busting: every asset URL carries a hash of the asset files, so a deploy is picked up at once
+// even though the host tells browsers to cache /assets/ for hours.
+let ASSET_V = 'dev';
+async function versionAssets() {
+  const { createHash } = await import('node:crypto');
+  const dir = path.join(OUT, 'assets'); const files = (await fs.readdir(dir)).sort();
+  const h = createHash('sha1');
+  for (const f of files) h.update(f).update(await fs.readFile(path.join(dir, f)));
+  ASSET_V = h.digest('hex').slice(0, 10);
+  for (const f of files.filter(f => f.endsWith('.js'))) {
+    const fp = path.join(dir, f); const src = await fs.readFile(fp, 'utf8');
+    await fs.writeFile(fp, src.replace(/(from\s+|import\s*\(\s*)(['"])\.\/([\w-]+\.js)\2/g, (m, a, q, file) => `${a}${q}./${file}?v=${ASSET_V}${q}`));
+  }
+}
 async function main() {
   await fs.rm(OUT, { recursive: true, force: true });
   await copyDir(path.join(ROOT, 'public'), OUT);
+  await versionAssets();
   const areas = JSON.parse(await fs.readFile(path.join(ROOT, 'public/data/areas.json'), 'utf8'));
   const data = await loadData();
   console.log(`data source: ${data.source}; leaders: ${data.directory.length}; parties: ${data.parties.full.length}`);
