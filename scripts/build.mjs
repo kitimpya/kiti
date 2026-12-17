@@ -356,7 +356,7 @@ function contestPages(directory) {
   const seatId = { president: 'president', governor: 'governor', senator: 'senator', 'woman-representative': 'woman_rep', 'member-of-parliament': 'mp', mca: 'mca' };
   for (const [s, name, scope] of seats) {
     if (s === 'president') {
-      const PARTY_COLOUR = { UDA: '#f2c200', ODM: '#ff7b1c' };
+      const PARTY_COLOUR = { UDA: '#f2c200', ODM: '#ff7b1c', LMM: '#1f6bff' };
       const preset = ['william-samoei-ruto', 'edwin-watenya-sifuna'].map(sl => directory.find(p => p.slug === sl)).filter(Boolean)
         .map(p => ({ name: p.name.replace(/^(\S+) .* (\S+)$/, '$1 $2'), slug: p.slug, party: p.party || '', logo: p.party_logo || '', photo: p.photo || '', color: PARTY_COLOUR[p.party] || '' }));
       const cfg = { president: true, code: 'KE', name: 'Kenya', seats: ['president'], preset };

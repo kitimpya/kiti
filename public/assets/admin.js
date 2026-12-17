@@ -89,15 +89,48 @@ const views = {
     };
   },
   async aspirants() {
-    const list = await call('kiti_admin_aspirants', { p_status: 'pending' });
-    body().innerHTML = `<h2>Pending aspirants (${list.length})</h2>${list.length ? list.map(a => `<div class="person" style="align-items:flex-start"><div class="who"><strong>${esc(a.name)}</strong>
+    const [pending, active, parties, A] = await Promise.all([call('kiti_admin_aspirants', { p_status: 'pending' }), call('kiti_admin_aspirants', { p_status: 'approved' }),
+      rpc('kiti_parties'), fetch('/data/areas.json').then(r => r.json())]);
+    const areaOpts = seat => seat === 'president' ? [['KE', 'Kenya (national)']]
+      : ['governor', 'senator', 'woman_rep'].includes(seat) ? A.counties.map(([c, n]) => [c, n + ' County'])
+      : seat === 'mp' ? A.constituencies.map(([c, n]) => ['C' + c, n]) : A.wards.map(([c, n, k]) => ['W' + c, `${n} (${(A.constituencies.find(x => x[0] === k) || [])[1] || ''})`]);
+    body().innerHTML = `<h2>List an aspirant</h2>
+      <p class="small dim">Adds the person straight into the contest and its open round. Each contest holds up to 5 aspirants. Make sure the person has agreed to be listed. To use an existing leader's photo, give their leader page slug (for example <code>edwin-watenya-sifuna</code>).</p>
+      <form id="laf" style="display:grid;gap:8px;max-width:560px;margin:10px 0 18px">
+        <label class="small">Seat <select class="field" name="seat">${['president', 'governor', 'senator', 'woman_rep', 'mp', 'mca'].map(x => `<option>${x}</option>`).join('')}</select></label>
+        <label class="small">Area <input class="field" name="area" list="laAreas" placeholder="Start typing" required><datalist id="laAreas"></datalist></label>
+        <label class="small">Name <input class="field" name="name" required maxlength="70"></label>
+        <label class="small">Party <select class="field" name="party"><option value="">Independent</option>${parties.full.map(p => `<option value="${esc(p.certificate)}">${esc(p.abbreviation)} · ${esc(p.name)}</option>`).join('')}</select></label>
+        <label class="small">Leader slug (optional, for the photo) <input class="field" name="leader"></label>
+        <label class="small">Short bio (optional) <textarea class="field" name="bio" rows="2" maxlength="1200"></textarea></label>
+        <div><button class="btn lime">List aspirant</button></div>
+      </form>
+      <h2>Active aspirants (${active.filter(a => !a.eliminated_in_round).length})</h2>
+      ${active.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th>Contest</th><th>Party</th><th>How listed</th><th></th></tr></thead><tbody>${active.map(a => `<tr><td><strong>${esc(a.name)}</strong></td><td>${esc(a.contest.seat)} · ${esc(a.contest.area)}</td><td>${esc(a.party)}</td><td class="small">${esc(a.verification)}</td>
+        <td><button class="btn sm hot" data-withdraw="${a.id}">Withdraw</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="dim">None yet.</p>'}
+      <h2 style="margin-top:18px">Pending self-registrations (${pending.length})</h2>${pending.length ? pending.map(a => `<div class="person" style="align-items:flex-start"><div class="who"><strong>${esc(a.name)}</strong>
       <small>${esc(a.party)} · ${esc(a.contest.seat)} · ${esc(a.contest.area)} · ${esc(new Date(a.created_at).toLocaleString('en-KE'))}</small>
       <p class="small" style="margin-top:6px">${esc(a.manifesto)}</p>${a.bio ? `<p class="small dim">${esc(a.bio)}</p>` : ''}</div>
       <div class="actions"><button class="btn sm lime" data-a="approved" data-id="${a.id}">Approve</button><button class="btn sm" data-a="verified" data-id="${a.id}">Approve + verified</button><button class="btn sm hot" data-a="rejected" data-id="${a.id}">Reject</button></div></div>`).join('') : '<p class="dim">Nothing waiting.</p>'}`;
+    const f = $('#laf'); let opts = [];
+    const fillAreas = () => { opts = areaOpts(f.seat.value); $('#laAreas').innerHTML = opts.map(([c, n]) => `<option value="${esc(n)}">`).join(''); f.area.value = f.seat.value === 'president' ? opts[0][1] : ''; };
+    f.seat.onchange = fillAreas; fillAreas();
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const hit = opts.find(([, n]) => n === f.area.value); if (!hit) { toast('Pick an area from the list.'); return; }
+      try {
+        await call('kiti_admin_list_aspirant', { p_seat: f.seat.value, p_area: hit[0], p_name: f.name.value, p_party_certificate: f.party.value || null, p_leader_slug: f.leader.value.trim() || null, p_bio: f.bio.value || null });
+        toast('Aspirant listed. Voting opens for them within 2 minutes.'); views.aspirants();
+      } catch (err) { toast(err.message); }
+    };
+    $$('[data-withdraw]', body()).forEach(b => b.onclick = async () => {
+      if (!confirm('Withdraw this aspirant from the contest? Their votes so far stay in the audit record.')) return;
+      try { await call('kiti_admin_withdraw_aspirant', { p_id: b.dataset.withdraw }); toast('Withdrawn.'); views.aspirants(); } catch (err) { toast(err.message); }
+    });
     $$('[data-a]', body()).forEach(b => b.onclick = async () => {
       const verified = b.dataset.a === 'verified'; const decision = verified ? 'approved' : b.dataset.a;
       const note = prompt('Note for the audit log (optional)') ?? null;
-      try { await call('kiti_admin_review_aspirant', { p_id: b.dataset.id, p_decision: decision, p_verified: verified, p_note: note }); toast('Saved.'); views.aspirants(); } catch (e) { toast(e.message); }
+      try { await call('kiti_admin_review_aspirant', { p_id: b.dataset.id, p_decision: decision, p_verified: verified, p_note: note }); toast('Saved.'); views.aspirants(); } catch (err) { toast(err.message); }
     });
   },
   async contests() {

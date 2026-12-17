@@ -33,11 +33,12 @@ export const pages = [
 <p>Anyone can browse. To cast a ballot you need an account with a verified email address (or phone number when that option opens) and you must accept these rules. A verified email shows that you control that address. <b>It does not prove Kenyan citizenship, age or voter registration</b>, and KITI does not claim that participants are registered voters.</p>
 <h2>Contests and rounds</h2>
 <ul><li>Each contest is one seat in one electoral area for one season: President (Kenya), Governor, Senator or Woman Representative (a county), Member of Parliament (a constituency) or MCA (a ward).</li>
-<li>Only aspirants who registered for that contest and were approved by moderators take part. Existing officeholders are listed for information only and are not contestants unless they register themselves.</li>
-<li>Each round has an opening and a closing time in Africa/Nairobi time. The default daily reveal is 8:00 pm EAT. Administrators can change it, and every change is logged.</li></ul>
+<li>Each contest has up to <b>5 aspirants</b>. Aspirants are either approved by moderators after registering, or listed by KITI after a public nomination. Being listed on KITI does not mean the person is a registered IEBC candidate. Existing officeholders are shown for information and are not contestants unless they are listed as aspirants.</li>
+<li>Rounds run daily. Each round closes at the reveal time (default 8:00 pm EAT), results are published straight away, and the next round opens with the remaining aspirants. Administrators can change the reveal time or pause publication, and every change is logged.</li>
+<li>An aspirant added during an open round joins that round. A round with only one aspirant never eliminates anyone.</li></ul>
 <h2>Ballots</h2>
 <ul><li>One ballot per account, per contest, per round: either <b>Vote in</b> (support) or <b>Vote out</b> for one aspirant.</li>
-<li>Ballots are checked on the server: the round must be open, the aspirant must be in the round and the account must not have voted already. Duplicates are rejected.</li>
+<li>Ballots are checked on the server: the round must be open, the aspirant must be in the round, and the account must not have voted already. Each round also accepts one ballot per network (IP) address. Duplicates are rejected.</li>
 <li>A ballot cannot be changed after it is cast. Nobody, including administrators, can edit or delete ballots through the platform.</li>
 <li>Running totals are hidden until the round is closed and published.</li></ul>
 <h2>Counting rule</h2>

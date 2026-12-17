@@ -229,7 +229,7 @@ let areasP = null;
 const areaIndex = () => areasP || (areasP = fetch('/data/areas.json').then(r => r.json()));
 export async function openNominate({ seat = 'governor', area = null } = {}) {
   const A = await areaIndex();
-  const parties = await cached('parties', () => rpc('kiti_parties'), 3600e3).catch(() => ({ full: [] }));
+  const parties = (await cached('parties', () => rpc('kiti_parties'), 3600e3).catch(() => null)) || { full: [] };
   const cOf = code => code?.startsWith('W') ? A.constituencies.find(c => c[0] === (A.wards.find(w => 'W' + w[0] === code) || [])[2])?.[2] : code?.startsWith('C') ? A.constituencies.find(c => 'C' + c[0] === code)?.[2] : code && code !== 'KE' ? code : '';
   const kOf = code => code?.startsWith('W') ? 'C' + (A.wards.find(w => 'W' + w[0] === code) || [])[2] : code?.startsWith('C') ? code : '';
   const init = { county: cOf(area) || '', const: kOf(area) || '', ward: area?.startsWith('W') ? area : '' };

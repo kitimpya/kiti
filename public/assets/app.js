@@ -160,12 +160,14 @@ function initSearch() {
 }
 
 // ---------------------------------------------------------------- contest panel
+const MAX_ASPIRANTS = 5;
 const OFFICE_FOR_SEAT = { president: 'president', governor: 'governor', senator: 'senator', woman_rep: 'woman_rep', mp: 'mp', mca: 'mca' };
 function personRow(p, { contestant = false, voting = null } = {}) {
   const logo = p.party_logo ? `<img class="plogo" src="${esc(p.party_logo)}" alt="" width="20" height="20" loading="lazy">` : '';
-  const link = p.slug ? `<a href="/leaders/${esc(p.slug)}/">${esc(p.name)}</a>` : `<strong>${esc(p.name)}</strong>`;
+  const page = contestant ? p.leader_slug : p.slug;
+  const link = page ? `<a href="/leaders/${esc(page)}/">${esc(p.name)}</a>` : `<strong>${esc(p.name)}</strong>`;
   const badges = contestant
-    ? `<span class="badge ${p.verification === 'verified' ? 'ok' : ''}">${esc(p.verification === 'verified' ? t('verified') : t('selfRegistered'))}</span>`
+    ? `<span class="badge ${p.verification === 'verified' ? 'ok' : ''}">${esc(p.verification === 'verified' ? t('verified') : p.verification === 'owner_listed' ? t('ownerListed') : t('selfRegistered'))}</span>`
     : `<span class="badge">${esc(t('officeholderNote'))}</span>${p.under_review ? `<span class="badge warn">${esc(t('underReview'))}</span>` : ''}`;
   let votes = '';
   if (contestant && voting) {
@@ -233,23 +235,31 @@ async function renderContest() {
   $('#kLeft').textContent = c ? String(contest.entries.length) : '0';
 
   let html = '';
-  if (c && contest.entries.length) {
-    let mine = null;
-    if (round?.is_open && await currentUser()) { try { mine = await rpc('kiti_my_ballot', { p_round: round.id }, { auth: true }); } catch {} }
-    html += `<p class="sect-title">${esc(t('contestants'))}</p><ul class="people">${contest.entries.map(p => personRow(p, { contestant: true, voting: { enabled: votingEnabled && round?.is_open, mine } })).join('')}</ul>`;
-    if (!votingEnabled) html += `<p class="feedback dim">${icon('info', 'sm')} ${esc(t('votingOff'))}</p>`;
-    else if (mine) html += `<p class="feedback">${icon('check', 'sm')} Your ballot for round ${round.number} is recorded. Results are hidden until they are published.</p>`;
-  } else {
-    html += `<div class="empty"><b>${esc(t('noRound'))}</b>${esc(t('noRoundBody'))}</div>`;
-  }
   const office = OFFICE_FOR_SEAT[seat];
   const holders = (info?.officeholders || []).filter(p => p.office === office);
   html += `<p class="sect-title">${esc(t('officeholder'))}</p>`;
   html += holders.length ? `<ul class="people">${holders.map(p => personRow(p)).join('')}</ul>`
     : `<p class="small dim">${esc(seat === 'mca' ? 'MCA records have not been imported yet.' : t('noOfficeholder'))}</p>`;
-  if (holders.length) html += `<p class="small dim" style="margin-top:6px">Source: KITI leaders file dated ${esc(holders[0].source_date)}. Officeholders are listed for information. Nobody is presented as a 2027 candidate.</p>`;
+
+  const entries = c ? contest.entries : [];
+  let mine = null;
+  if (entries.length && round?.is_open && await currentUser()) { try { mine = await rpc('kiti_my_ballot', { p_round: round.id }, { auth: true }); } catch {} }
+  if (token !== renderToken) return;
+  const open = Math.max(0, MAX_ASPIRANTS - entries.length);
+  html += `<p class="sect-title">${esc(t('contestants'))} · ${entries.length}/${MAX_ASPIRANTS}</p><ul class="people">`
+    + entries.map(p => personRow(p, { contestant: true, voting: { enabled: votingEnabled && round?.is_open, mine } })).join('')
+    + Array.from({ length: open }, (_, i) => `<li class="person slot"><div class="avatar slot-av" aria-hidden="true">${icon('plus', 'sm')}</div>
+        <div class="who"><strong>${esc(t('openSlot'))} ${entries.length + i + 1}</strong><small>${esc(t('openSlotBody'))}</small></div>
+        <div class="votes"><button class="btn sm" type="button" data-nominate>${icon('user-plus', 'sm')}${esc(t('join'))}</button></div></li>`).join('')
+    + `</ul>`;
+  if (entries.length) {
+    if (!votingEnabled) html += `<p class="feedback dim">${icon('info', 'sm')} ${esc(t('votingOff'))}</p>`;
+    else if (mine) html += `<p class="feedback">${icon('check', 'sm')} Your ballot for round ${round.number} is recorded. Results are hidden until they are published at ${esc(cfg.daily_reveal_time || '20:00')} EAT.</p>`;
+    else if (round?.is_open) html += `<p class="feedback dim">${icon('info', 'sm')} ${esc(t('voteHow'))}</p>`;
+  }
   body.innerHTML = html;
   $$('#contestBody [data-vote]').forEach(b => b.addEventListener('click', () => confirmVote(round, b.dataset.id, b.dataset.name, b.dataset.vote)));
+  $$('#contestBody [data-nominate]').forEach(b => b.addEventListener('click', () => openNominate({ seat, area })));
 
   if (round?.is_open) startClock(new Date(round.closes_at).getTime(), t('closesIn'));
   else startClock(nextReveal(cfg.daily_reveal_time), `${t('nextReveal')} · ${cfg.daily_reveal_time || '20:00'} EAT`);
