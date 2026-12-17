@@ -85,7 +85,22 @@ export function sheet(html, { onOpen } = {}) {
   d.addEventListener('close', () => d.remove());
   d.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => d.close()));
   document.body.append(d);
-  d.showModal();
+  if (typeof d.showModal === 'function') d.showModal();
+  else {
+    const previous = document.activeElement;
+    const escape = e => { if (e.key === 'Escape') d.close(); };
+    d.close = () => {
+      document.removeEventListener('keydown', escape);
+      d.remove();
+      previous?.focus();
+    };
+    d.classList.add('basic-dialog');
+    d.setAttribute('role', 'dialog');
+    d.setAttribute('open', '');
+    d.tabIndex = -1;
+    d.focus();
+    document.addEventListener('keydown', escape);
+  }
   onOpen?.(d);
   return d;
 }
@@ -342,3 +357,4 @@ document.addEventListener('click', async event => {
   try { await (await import('./download.js')).download(button); }
   catch { toast('JPG download failed. Check your connection and try again.'); }
 });
+

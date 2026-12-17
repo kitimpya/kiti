@@ -662,3 +662,13 @@ button.stat-tile:not([disabled]):hover { border-color: var(--acc); }
  #filters>label,#filters details[open]{grid-column:1/-1;margin:0}
  #filters details[open]+button{grid-column:1/-1}
 }
+
+
+/* Keep plain links usable if an embedded browser cannot start modules. */
+html:not(.home-ready) #basicHome ~ section,
+html:not(.home-ready) #basicHome ~ #seats,
+.home-ready #basicHome {display:none}
+#basicHome .actions {margin:16px 0}
+#basicHome p {margin-bottom:12px}
+.maploading button {pointer-events:auto}
+.basic-dialog[open] {position:fixed;top:0;left:0;margin:0;z-index:10000;background:var(--scrim);overflow:auto}

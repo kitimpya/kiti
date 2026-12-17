@@ -5,7 +5,8 @@ const cards=[...document.querySelectorAll('#profiles article')];
 const filters=[...form.querySelectorAll('select')];
 const wide=matchMedia('(min-width: 761px)');
 const expand=()=>{form.querySelector('details').open=wide.matches;};
-wide.addEventListener('change',expand);
+if (wide.addEventListener) wide.addEventListener('change',expand);
+else if (wide.addListener) wide.addListener(expand);
 expand();
 for(const field of filters){
   const values=new Set(cards.map(c=>c.dataset[field.name]).filter(Boolean));
@@ -69,3 +70,4 @@ document.querySelector('#profiles').onclick=e=>{
     update({p_round:state.round,p_slug:person.report,p_choice:b.dataset.vote});
 };
 update();
+

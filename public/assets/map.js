@@ -1,5 +1,6 @@
 // Lightweight TopoJSON map: no map service, no library. Counties load first (~87 KB);
 // constituencies load on first county selection; wards load per county.
+import { withTimeout } from './timeout.js';
 const NS = 'http://www.w3.org/2000/svg';
 const S = 100; // degrees -> SVG units
 
@@ -47,7 +48,7 @@ function decodeTopo(topo) {
 
 const files = new Map();
 async function load(url) {
-  if (!files.has(url)) files.set(url, fetch(url).then(r => { if (!r.ok) throw new Error('map'); return r.json(); }).then(decodeTopo).catch(e => { files.delete(url); throw e; }));
+  if (!files.has(url)) files.set(url, withTimeout(fetch(url).then(r => { if (!r.ok) throw new Error('map'); return r.json(); }).then(decodeTopo), 15000).catch(e => { files.delete(url); throw e; }));
   return files.get(url);
 }
 export const loadCounties = () => load('/data/counties.topojson');
@@ -92,7 +93,7 @@ export class KenyaMap {
   }
   // main: clickable features; ctx: non-clickable context outlines; selected: code; labels: bool
   render({ main, ctx = [], ctxClick = null, selected = null, labels = false, fitTo = null, level }) {
-    this.gCtx.replaceChildren(); this.gMain.replaceChildren(); this.gLab.replaceChildren();
+    for (const layer of [this.gCtx, this.gMain, this.gLab]) layer.textContent = '';
     for (const f of ctx) {
       const p = this.path(f, 'region ctx dimmed', ctxClick ? this.names(f) : null);
       if (ctxClick) { p.addEventListener('click', () => ctxClick(f)); p.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ctxClick(f); } }); }
@@ -151,3 +152,4 @@ export class KenyaMap {
     svg.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); this.zoom(e.deltaY > 0 ? 1.15 : .87); }, { passive: false });
   }
 }
+

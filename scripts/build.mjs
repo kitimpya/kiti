@@ -79,6 +79,9 @@ ${noindex ? '<meta name="robots" content="noindex, nofollow">' : ''}
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:locale" content="en_KE">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(fullTitle)}">
+<meta name="twitter:description" content="${esc(description)}">
+<meta name="twitter:image" content="${esc(SITE + ogImage)}">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" href="/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -86,7 +89,7 @@ ${noindex ? '<meta name="robots" content="noindex, nofollow">' : ''}
 <link rel="preconnect" href="${SB_URL}" crossorigin>
 ${[script, ...['common', 'config', 'i18n', 'icons', ...(script === '/assets/app.js' ? ['map', 'feed'] : [])].map(n => '/assets/' + n + '.js')]
   .map(src => `<link rel="modulepreload" href="${src}?v=${ASSET_V}">`).join('\n')}
-${script === '/assets/app.js' ? '<link rel="preload" href="/data/areas.json" as="fetch" crossorigin>\n<link rel="preload" href="/data/counties.topojson" as="fetch" crossorigin>' : ''}
+${script === '/assets/app.js' ? '<link rel="preload" href="/data/counties.topojson" as="fetch" crossorigin>' : ''}
 <link rel="preload" href="/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/kiti.css?v=${ASSET_V}">
 <script>try{var t=localStorage.getItem('kiti-theme');if(!t){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.dataset.theme=t}catch(e){}</script>
@@ -143,7 +146,7 @@ function personCard(p) {
 const pagesOut = []; // {path, html, priority}
 const add = (pathname, html, priority = 0.5, index = true) => pagesOut.push({ pathname, html, priority, index });
 
-function homePage() {
+function homePage(areas) {
   const body = `
 <section class="hero" aria-labelledby="heroTitle">
   <p class="label">${icon('map', 'sm')} kenya · 2026–27 season</p>
@@ -151,6 +154,18 @@ function homePage() {
   <p class="sub"><mark id="heroSub" data-i18n="heroSub">Every seat matters.</mark></p>
   <p class="facts" id="heroFacts" data-i18n="facts">47 counties. 6 elective positions. Your voice.</p>
 </section>
+<section class="card card-b" id="basicHome">
+  <h2>Explore Kiti</h2>
+  <nav class="actions" aria-label="Browse Kiti">
+    <a class="btn lime" href="/counties/">Counties</a>
+    <a class="btn ghost" href="/leaders/">Leaders</a>
+    <a class="btn ghost" href="/results/">Results</a>
+    <a class="btn ghost" href="/parties/">Parties</a>
+  </nav>
+  <p class="small">If the interactive map does not open, use the links above or open this page in your phone’s browser.</p>
+  <a href="" class="btn sm ghost">Reload page</a>
+</section>
+<script type="application/json" id="homeAreas">${JSON.stringify(areas).replace(/</g, '\\u003c')}</script>
 <nav class="seats" id="seats" aria-label="Choose an elective seat"></nav>
 <section class="stage">
   <article class="card" aria-label="Map of Kenya">
@@ -428,7 +443,7 @@ async function main() {
   const areas = JSON.parse(await fs.readFile(path.join(ROOT, 'public/data/areas.json'), 'utf8'));
   const data = await loadData();
   console.log(`data source: ${data.source}; leaders: ${data.directory.length}; parties: ${data.parties.full.length}`);
-  homePage(); areaPages(areas, data.directory); leaderPages(data.directory); partyPages(data.parties, data.directory); contestPages(data.directory); staticPages();
+  homePage(areas); areaPages(areas, data.directory); leaderPages(data.directory); partyPages(data.parties, data.directory); contestPages(data.directory); staticPages();
   add('/404.html', layout({ title: 'Page not found', description: 'This page does not exist.', pathname: '/404.html', noindex: true, body: `<section class="page"><h1>Hakuna kiti hapa.</h1><p class="prose">This page does not exist. <a href="/">Go to the map</a>.</p></section>` }), 0, false);
   for (const p of pagesOut) {
     const file = p.pathname.endsWith('.html') ? path.join(OUT, p.pathname) : path.join(OUT, p.pathname, 'index.html');
@@ -445,4 +460,5 @@ async function main() {
   console.log(`built ${pagesOut.length} pages, ${urls.length} in sitemap → dist/`);
 }
 await main();
+
 

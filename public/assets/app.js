@@ -1,5 +1,6 @@
 import { PERSON_ICON, uncache, $, $$, esc, initials, fmt, rpc, cached, settings, toast, sheet, openSignIn, openReport, openNominate, currentUser, initShell, icon, t } from './common.js';
 import { renderLive } from './feed.js';
+import { withTimeout } from './timeout.js';
 import { KenyaMap, loadCounties, loadConstituencies, loadWards } from './map.js';
 
 const SEATS = [
@@ -19,7 +20,7 @@ let AREAS = null, map = null, clockTimer = null, renderToken = 0;
 // ---------------------------------------------------------------- area index
 async function areas() {
   if (AREAS) return AREAS;
-  const raw = await fetch('/data/areas.json').then(r => r.json());
+  const raw = JSON.parse($('#homeAreas').textContent);
   const byCode = new Map();
   raw.counties.forEach(([c, n]) => byCode.set(c, { code: c, level: 'county', name: n, county: c }));
   raw.constituencies.forEach(([c, n, k]) => byCode.set('C' + c, { code: 'C' + c, level: 'constituency', name: n, county: k }));
@@ -45,7 +46,7 @@ function readHash() {
 function writeHash() {
   const area = contestArea();
   const q = new URLSearchParams({ seat: state.seat }); if (area && area !== 'KE') q.set('area', area);
-  history.replaceState(null, '', '#' + q.toString());
+  try { history.replaceState(null, '', '#' + q.toString()); } catch { /* Embedded browsers can deny history writes. */ }
 }
 function contestArea() {
   const lvl = SEATS.find(s => s.id === state.seat).level;
@@ -242,6 +243,14 @@ async function renderContest() {
   body.innerHTML = `<p class="dim">${esc(t('loading'))}</p>`;
   const contest = await fetchContest(seat, area);
   if (token !== renderToken) return;
+  if (!contest) {
+    $('#kRound').textContent = $('#kStatus').textContent = $('#kLeft').textContent = '–';
+    clearInterval(clockTimer);
+    $('#clock').textContent = '–';
+    body.innerHTML = '<p role="status">Live contest data is unavailable.</p><button type="button" class="btn ghost">Retry</button> <a href="/leaders/">Browse leaders</a>';
+    body.querySelector('button').onclick = () => { uncache('contest:'); renderContest(); };
+    return;
+  }
   const c = contest?.contest, round = contest?.current_round;
   const votingEnabled = !!contest?.voting_enabled;
   $('#kRound').textContent = round ? String(round.number).padStart(2, '0') : '–';
@@ -252,7 +261,7 @@ async function renderContest() {
   const office = OFFICE_FOR_SEAT[seat];
   const entries = c ? contest.entries.slice().sort((x, y) => (x.sort_order ?? 100) - (y.sort_order ?? 100)) : [];
   let mine = contest?.my_vote ?? null;
-  if (entries.length && round?.is_open && !Object.hasOwn(contest, 'my_vote')) { try { mine = await cached(`mine:${round.id}`, () => rpc('kiti_my_vote', { p_round: round.id }), 30000); } catch {} }
+  if (entries.length && round?.is_open && !Object.prototype.hasOwnProperty.call(contest, 'my_vote')) { try { mine = await cached(`mine:${round.id}`, () => withTimeout(rpc('kiti_my_vote', { p_round: round.id }), 8000), 30000); } catch {} }
   if (token !== renderToken) return;
   const live = contest?.live || null;
   if (live) entries.sort((x, y) => ((live.rows.find(r => r.aspirant_id === y.id) || {}).in || 0) - ((live.rows.find(r => r.aspirant_id === x.id) || {}).in || 0));
@@ -404,14 +413,13 @@ function update({ redraw = false } = {}) {
 function fetchContest(seat, area) {
   const args = { p_seat: seat, p_area: area };
   return cached(`contest:${seat}:${area}`, () =>
-    rpc('kiti_contest_view', args).catch(() => rpc('kiti_contest', args)), 30000
+    withTimeout(rpc('kiti_contest_view', args).catch(() => rpc('kiti_contest', args)), 12000), 30000
   ).catch(() => null);
 }
 
 async function main() {
   document.body.dataset.ownJoin = '1';
   initShell({ onLang: () => { renderSeats(); renderCrumbs(); renderContest(); } });
-  renderSeats();
   if (!location.hash && !location.search) fetchContest(state.seat, "KE");
   await areas();
   readHash();
@@ -436,4 +444,9 @@ async function main() {
   if (location.hash === '#join' || location.hash === '#nominate') openNominate({ seat: state.seat, area: contestArea() });
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => drawMap(), 250); });
 }
-main();
+main().then(() => {
+  document.documentElement.classList.add('home-ready');
+}).catch(() => {
+  document.getElementById('basicHome').setAttribute('role', 'alert');
+});
+
