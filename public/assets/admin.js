@@ -216,7 +216,7 @@ const views = {
     const partyOpts = sel => `<option value="">Independent</option>${parties.full.map(p => `<option value="${esc(p.certificate)}" ${p.certificate === sel ? 'selected' : ''}>${esc(p.abbreviation)} · ${esc(p.name)}</option>`).join('')}`;
     const o = (v, l, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(l)}</option>`;
     body().innerHTML = `<h2>Races</h2>
-      <p class="small dim">Choose a seat and area to see its contestants, then add, reorder, edit or withdraw them. Up to 12 active contestants per race; new contestants join the open voting round straight away.</p>
+      <p class="small dim">Choose a seat and area to see its contestants, then add, reorder, edit or withdraw them. Up to 15 active contestants for President and 12 for other seats; new contestants join the open voting round straight away.</p>
       <div class="race-pick">
         <label>Seat <select class="field sm" id="rSeat">${SEATS.map(s2 => o(s2, SEATNAME[s2], s2 === seat)).join('')}</select></label>
         <label ${L === 'country' ? 'hidden' : ''}>County <select class="field sm" id="rCty"><option value="">Choose county</option>${A.counties.slice().sort(byName).map(([c, n]) => o(c, n, c === cty)).join('')}</select></label>
@@ -236,7 +236,7 @@ const views = {
     const list = r.aspirants;
     const active = list.filter(a => a.approval === 'approved' && !a.eliminated_in_round).length;
     $('#raceBox').innerHTML = `<div class="card"><div class="card-b">
-      <p class="small">${r.contest ? `Race ${esc(r.contest.status)}${r.round ? ` · round ${r.round.number} ${esc(r.round.status)}` : ''}` : 'No race yet: adding an aspirant opens one.'} · <b>${active}/12</b> active</p>
+      <p class="small">${r.contest ? `Race ${esc(r.contest.status)}${r.round ? ` · round ${r.round.number} ${esc(r.round.status)}` : ''}` : 'No race yet: adding an aspirant opens one.'} · <b>${active}/${seat === 'president' ? 15 : 12}</b> active</p>
       <ul class="dnd" id="dnd">${list.map(a => `<li draggable="true" data-id="${a.id}" class="dnd-row ${a.approval !== 'approved' ? 'off' : ''}">
         <span class="grip" title="Drag to reorder" aria-hidden="true">⋮⋮</span>
         <span class="avatar sm ${a.photo ? '' : 'noimg'}">${a.photo ? `<img src="${esc(a.photo)}" alt="">` : PERSON_ICON}</span>
@@ -251,7 +251,7 @@ const views = {
         <label>Name <input class="field sm" name="name" placeholder="Full name" required maxlength="70"></label>
         <label>Party <select class="field sm" name="party">${partyOpts('')}</select></label>
         <input type="hidden" name="leader">
-        <button class="btn sm lime" ${active >= 12 ? 'disabled' : ''}>${icon('plus', 'sm')}Add to this race</button>${active >= 12 ? '<p class="small dim">This race is full (12 active). Withdraw someone first.</p>' : ''}</form></div></div>`;
+        <button class="btn sm lime" ${active >= (seat === 'president' ? 15 : 12) ? 'disabled' : ''}>${icon('plus', 'sm')}Add to this race</button>${active >= (seat === 'president' ? 15 : 12) ? '<p class="small dim">This race is full. Withdraw someone first.</p>' : ''}</form></div></div>`;
     // drag and drop
     const ul = $('#dnd'); let dragged = null;
     const saveOrder = async () => { const ids = $$('#dnd [data-id]').map(li => li.dataset.id); try { await call('kiti_admin_reorder_aspirants', { p_ids: ids }); toast('Order saved.'); } catch (e) { toast(e.message); } };
@@ -265,13 +265,50 @@ const views = {
       li.querySelector('[data-edit]').onclick = () => sheet(`<h3>Edit ${esc(a.name)}</h3><form id="ef" style="display:grid;gap:10px">
           <label>Name <input class="field" name="display_name" value="${esc(a.name)}" maxlength="70"></label>
           <label>Party <select class="field" name="party_certificate">${partyOpts(a.party_certificate || '')}</select></label>
+          ${can('admin') ? `<label>Profile photo (optional)
+            <img data-preview ${a.photo ? 'src="' + esc(a.photo) + '"' : 'hidden'} alt="Profile preview" width="96" height="96" style="object-fit:cover;border-radius:50%">
+            <input class="field" type="file" name="portrait" accept="image/jpeg,image/png,image/webp">
+            <small>JPG, PNG or WebP up to 10 MB. Only upload photos you have permission to publish.</small></label>` : ''}
           <label>Leader page (for photo and link) <input class="field" name="leader_slug" value="${esc(a.leader_slug || '')}" placeholder="e.g. babu-owino"></label>
           <label>Short bio <textarea class="field" name="bio" rows="3" maxlength="1200">${esc(a.bio || '')}</textarea></label>
           <div class="row"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn lime">Save</button></div></form>`, {
-        onOpen(d) { d.querySelector('#ef').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target);
+        onOpen(d) {
+          const form = d.querySelector('#ef'), picker = form.elements.portrait;
+          const save = form.querySelector('.lime');
+          let portrait;
+          if (picker) picker.onchange = async () => {
+            const file = picker.files[0], preview = form.querySelector('[data-preview]');
+            portrait = null;
+            preview.hidden = !a.photo;
+            if (a.photo) preview.src = a.photo;
+            if (!file) return;
+            picker.disabled = save.disabled = true;
+            try {
+              if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 10485760)
+                throw Error('Select a JPG, PNG or WebP up to 10 MB.');
+              const encoded = await toWebpB64(file, 512);
+              if (!encoded.startsWith('UklGR')) throw Error('WebP encoding unavailable.');
+              portrait = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+              preview.src = 'data:image/webp;base64,' + encoded;
+              preview.hidden = false;
+            } catch (err) { picker.value = ''; toast(err.message); }
+            finally { picker.disabled = save.disabled = false; }
+          };
+          form.onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target);
           const patch = { display_name: f.get('display_name'), party_certificate: f.get('party_certificate'), bio: f.get('bio') };
           if ((f.get('leader_slug') || '') !== (a.leader_slug || '')) patch.leader_slug = f.get('leader_slug');
-          try { await call('kiti_admin_update_aspirant', { p_id: a.id, p_patch: patch }); d.close(); toast('Saved.'); views.races(seat, areaCode); } catch (err) { toast(err.message); } }; }
+          if (save.disabled) return;
+          if (patch.party_certificate === (a.party_certificate || '')) delete patch.party_certificate;
+          save.disabled = true;
+          if (picker) picker.disabled = true;
+          try {
+            if (portrait) {
+              const path = a.id + '/' + crypto.randomUUID() + '.webp';
+              const { error } = await (await supa()).storage.from('aspirant-photos').upload(path, portrait, { contentType: 'image/webp' });
+              if (error) throw error;
+              patch.photo_path = path;
+            }
+            await call('kiti_admin_update_aspirant', { p_id: a.id, p_patch: patch }); d.close(); toast('Saved.'); views.races(seat, areaCode); } catch (err) { toast(err.message); } finally { save.disabled = false; if (picker) picker.disabled = false; } }; }
       });
       li.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
         if (b.dataset.act === 'delete' && !confirm(`Delete ${a.name} for good?`)) return;
