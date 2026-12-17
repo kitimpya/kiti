@@ -27,18 +27,18 @@ export const pages = [
   },
   {
     path: '/methodology/', title: 'Voting methodology', label: 'how it works', priority: 0.6,
-    description: 'How unofficial rounds on KITI.CO.KE work: eligibility, one ballot per round, hidden totals, elimination rules, ties and publication.',
+    description: 'How unofficial rounds on KITI.CO.KE work: eligibility, voting limits, hidden totals, elimination rules, ties and publication.',
     html: `<p>This page sets out the rules that the server applies. Administrators cannot change individual ballots or published results.</p>
 <h2>Who can take part</h2>
-<p>Anyone in Kenya can vote. There is no sign-up and no email. Votes are accepted only from internet connections located in Kenya, and each connection gets one vote per race per round. People sharing one connection (a household, office or some mobile networks) may find that only one of them can vote in a race each round. A vote does not prove citizenship, age or voter registration, so results reflect people who chose to take part, not the electorate.</p>
+<p>Anyone in Kenya can vote. There is no sign-up and no email. Votes are accepted only from internet connections located in Kenya, and people on the same internet connection share the voting limits for each race and round. A vote does not prove citizenship, age or voter registration, so results reflect people who chose to take part, not the electorate.</p>
 <h2>Contests and rounds</h2>
 <ul><li>Each contest is one seat in one electoral area for one season: President (Kenya), Governor, Senator or Woman Representative (a county), Member of Parliament (a constituency) or MCA (a ward).</li>
 <li>Each contest has up to <b>12 aspirants</b>. Aspirants are either approved by moderators after registering, or listed by KITI after a public nomination. Current officeholders (President, Governors, Senators, Woman Representatives and MPs) are included in their own seat's contest, marked <b>incumbent</b>, so the public can vote them in or out. Being listed on KITI, as an incumbent or otherwise, does not mean the person is running in 2027 or is a registered IEBC candidate. Existing officeholders are shown for information and are not contestants unless they are listed as aspirants.</li>
 <li>Rounds run three times a day and close at 7:00 am, 1:00 pm and 8:00 pm EAT (administrators can change these times), results are published straight away, and the next round opens with the remaining aspirants. Administrators can change the reveal time or pause publication, and every change is logged.</li>
 <li>An aspirant added during an open round joins that round. A round with only one aspirant never eliminates anyone.</li></ul>
 <h2>Ballots</h2>
-<ul><li>One vote per connection, per race, per round: either <b>Vote in</b> (support) or <b>Vote out</b> for one aspirant. For President you may say which county you are voting from; this is optional and only used to colour the county map.</li>
-<li>Votes are checked on the server: the round must be open, the aspirant must be in the round, the connection must be in Kenya and must not have voted in that race already. Duplicates are rejected.</li>
+<ul><li>In each race each round, your connection can <b>Vote in</b> one aspirant and <b>Vote out</b> any number of other aspirants, in any order. Each choice counts as a separate vote. You cannot vote twice on the same aspirant. For President you may say which county you are voting from; this is optional and only used to colour the county map.</li>
+<li>Votes are checked on the server: the round must be open, the aspirant must be in the round, the connection must be in Kenya and the vote must be within these limits. Duplicates are rejected.</li>
 <li>A ballot cannot be changed after it is cast. Nobody, including administrators, can edit or delete ballots through the platform.</li>
 <li>Results are shown live: each aspirant's share of all Vote in votes in the race, with Vote in and Vote out counts. The map shades each area in the party colour of the aspirant leading on Vote in. Live results are switched off while publication is paused, for example during the legal blackout before an election.</li></ul>
 <h2>Counting rule</h2>
@@ -62,7 +62,7 @@ export const pages = [
 <li><b>Staff accounts:</b> email address and sign-in times for KITI staff who use the admin area. Visitors do not need an account.</li>
 <li><b>Nominations:</b> the name of the person you nominate, the seat, any party, reason or contact for them you choose to give, and your name. We do not ask for your email or phone number.</li>
 <li><b>Ballots:</b> which aspirant you voted in or out, in which round, and when. A ballot reveals a political opinion, which is sensitive personal data. We store it only to run the round, prevent duplicates and count results.</li>
-<li><b>Voting:</b> no account is needed. To keep voting to Kenya and to one vote per connection, we read the country and network (IP) address your connection reports. We store only a salted one-way hash of the address, tied to that round, never the address itself. If you choose a county when voting for President, that county is stored with the vote.</li>
+<li><b>Voting:</b> no account is needed. To keep voting to Kenya and to enforce the voting limits, we read the country and network (IP) address your connection reports. We store only a salted one-way hash of the address, tied to that round, never the address itself. If you choose a county when voting for President, that county is stored with the vote.</li>
 <li><b>Aspirant profiles:</b> the information aspirants choose to publish.</li>
 <li><b>Reports and corrections:</b> your message and any contact details you choose to give.</li></ul>
 <h2>How we use it</h2>
