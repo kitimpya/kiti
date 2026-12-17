@@ -240,11 +240,7 @@ async function renderContest() {
   $('#contestLoc').textContent = area === 'KE' ? 'Kenya · national' : lvl === 'county' ? `${areaName(area)} County` :
     lvl === 'constituency' ? `${areaName(a.county)} County · Constituency` : `${areaName(a.county)} County · ${areaName(a.constituency)} · Ward`;
   body.innerHTML = `<p class="dim">${esc(t('loading'))}</p>`;
-  const [cfg, contest, info] = await Promise.all([
-    settings(),
-    cached(`contest:${seat}:${area}`, () => rpc('kiti_contest', { p_seat: seat, p_area: area }), 30000).catch(() => null),
-    lvl === 'ward' ? Promise.resolve(null) : cached(`area:${area}`, () => rpc('kiti_area', { p_code: area }), 300000).catch(() => null)
-  ]);
+  const contest = await fetchContest(seat, area);
   if (token !== renderToken) return;
   const c = contest?.contest, round = contest?.current_round;
   const votingEnabled = !!contest?.voting_enabled;
@@ -255,12 +251,12 @@ async function renderContest() {
   let html = '';
   const office = OFFICE_FOR_SEAT[seat];
   const entries = c ? contest.entries.slice().sort((x, y) => (x.sort_order ?? 100) - (y.sort_order ?? 100)) : [];
-  let mine = null;
-  if (entries.length && round?.is_open) { try { mine = await cached(`mine:${round.id}`, () => rpc('kiti_my_vote', { p_round: round.id }), 30000); } catch {} }
+  let mine = contest?.my_vote ?? null;
+  if (entries.length && round?.is_open && !Object.hasOwn(contest, 'my_vote')) { try { mine = await cached(`mine:${round.id}`, () => rpc('kiti_my_vote', { p_round: round.id }), 30000); } catch {} }
   if (token !== renderToken) return;
   const live = contest?.live || null;
   if (live) entries.sort((x, y) => ((live.rows.find(r => r.aspirant_id === y.id) || {}).in || 0) - ((live.rows.find(r => r.aspirant_id === x.id) || {}).in || 0));
-  const open = entries.length >= MAX_ASPIRANTS ? 0 : Math.max(1, MIN_SLOTS - entries.length);
+  const open = entries.length >= (seat === 'president' ? 15 : MAX_ASPIRANTS) ? 0 : Math.max(1, MIN_SLOTS - entries.length);
   html += `<p class="sect-title">${esc(t('contestants'))} · ${entries.length}${live ? ` <span class="livetag"><i></i>${esc(t('liveResults'))} · ${fmt(live.total)} ${esc(t('votes'))}</span>` : ''}</p><ul class="people">`
     + entries.map(p => personRow(p, { contestant: true, voting: { enabled: votingEnabled && round?.is_open, mine, live } })).join('')
     + Array.from({ length: open }, (_, i) => `<li class="person slot"><div class="avatar slot-av" aria-hidden="true">${icon('plus', 'sm')}</div>
@@ -277,7 +273,9 @@ async function renderContest() {
   $$('#contestBody [data-nominate]').forEach(b => b.addEventListener('click', () => openNominate({ seat, area })));
 
   if (round?.is_open) startClock(new Date(round.closes_at).getTime(), t('closesIn'));
-  else startClock(nextReveal(cfg.daily_reveal_time), t('nextReveal'));
+  else settings().then(cfg => {
+    if (token === renderToken) startClock(nextReveal(cfg.daily_reveal_time), t('nextReveal'));
+  });
   renderResults(contest);
 }
 
@@ -403,10 +401,18 @@ function update({ redraw = false } = {}) {
   }
 }
 
+function fetchContest(seat, area) {
+  const args = { p_seat: seat, p_area: area };
+  return cached(`contest:${seat}:${area}`, () =>
+    rpc('kiti_contest_view', args).catch(() => rpc('kiti_contest', args)), 30000
+  ).catch(() => null);
+}
+
 async function main() {
   document.body.dataset.ownJoin = '1';
   initShell({ onLang: () => { renderSeats(); renderCrumbs(); renderContest(); } });
   renderSeats();
+  if (!location.hash && !location.search) fetchContest(state.seat, "KE");
   await areas();
   readHash();
   renderSeats();
