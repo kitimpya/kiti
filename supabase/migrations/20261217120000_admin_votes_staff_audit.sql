@@ -1,0 +1,5 @@
+-- Applied via Supabase MCP on 2026-12-17 as "admin_votes_staff_audit".
+-- public.kiti_admin_vote_stats(): counts, 24h hourly, busiest races and counties today, latest 100 anonymous votes (no hashes or IPs).
+-- public.kiti_admin_staff(): staff emails, roles, last sign-in (admin only).
+-- public.kiti_admin_audit(p_limit int default 500, p_action text default null): up to 2000 events.
+-- See the live definitions with: select pg_get_functiondef('public.kiti_admin_vote_stats'::regproc);
