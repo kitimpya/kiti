@@ -20,7 +20,7 @@
    - `www` CNAME → `<project>.pages.dev`
    - apex `kiti.co.ke`: move nameservers to Cloudflare (recommended for .co.ke), or use the registrar's ALIAS/ANAME support.
 3. SSL/TLS: Full (strict). Always Use HTTPS: on. HSTS is already sent by `_headers`.
-4. Add a redirect rule from `www.kiti.co.ke/*` to `https://kiti.co.ke/$1` (301).
+4. Add a redirect rule from `kiti.co.ke/*` to `https://www.kiti.co.ke/$1` (301). Remove any reverse redirect first. If set, `SITE_URL` must be `https://www.kiti.co.ke`.
 
 ## 3. Supabase settings for production
 
