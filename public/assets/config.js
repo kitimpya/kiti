@@ -1,7 +1,7 @@
 // Public configuration. Only publishable values belong here: this file is served to browsers.
 // Never put a service-role key, database password or other secret in this file.
 export const CONFIG = {
-  SITE_URL: 'https://kiti.co.ke',
+  SITE_URL: 'https://www.kiti.co.ke',
   SUPABASE_URL: 'https://cdkcgetxhceuuzlrokle.supabase.co',
   // Publishable (anon) key. Safe to expose: every table is private and the API only
   // exposes the read-only and permission-checked functions listed in docs/API.md.
