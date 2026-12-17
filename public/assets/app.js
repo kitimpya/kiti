@@ -1,4 +1,5 @@
 import { PERSON_ICON, uncache, $, $$, esc, initials, fmt, rpc, cached, settings, toast, sheet, openSignIn, openReport, openNominate, currentUser, initShell, icon, t } from './common.js';
+import { renderFeed } from './feed.js';
 import { KenyaMap, loadCounties, loadConstituencies, loadWards } from './map.js';
 
 const SEATS = [
@@ -226,6 +227,8 @@ async function renderContest() {
   $('#shareBtn').disabled = false;
   const a = AREAS.byCode.get(area);
   $('#contestTitle').textContent = `${area === 'KE' ? t('kenya') : areaName(area)} · ${t(seat + '_l')}`;
+  const fc = area === 'KE' ? null : (a?.level === 'county' ? a.code : a?.county);
+  if (fc) $('#contestTitle').insertAdjacentHTML('afterbegin', `<img class="flag" src="/media/flags/${esc(fc)}.webp" alt="" width="42" height="28"> `);
   $('#contestLoc').textContent = area === 'KE' ? 'Kenya · national' : lvl === 'county' ? `${areaName(area)} County` :
     lvl === 'constituency' ? `${areaName(a.county)} County · Constituency` : `${areaName(a.county)} County · ${areaName(a.constituency)} · Ward`;
   body.innerHTML = `<p class="dim">${esc(t('loading'))}</p>`;
@@ -322,22 +325,11 @@ function startLive() {
 }
 
 function renderResults(contest) {
-  const scope = contest?.contest ? `${$('#contestTitle').textContent}` : 'Select a contest';
-  $('#inScope').textContent = $('#outScope').textContent = scope;
+  const scope = contest?.contest ? $('#contestTitle').textContent : t('acrossKenya');
+  renderFeed({ inList: $('#inList'), outList: $('#outList'), inCount: $('#inCount'), outCount: $('#outCount'), inScope: $('#inScope'), outScope: $('#outScope'),
+    seat: contest?.contest ? state.seat : null, area: contest?.contest ? contestArea() : null, scopeLabel: scope });
   const rounds = contest?.published_rounds || [];
-  const inRows = []; const outRows = [];
-  for (const r of rounds) for (const x of r.results || []) {
-    if (x.votes_in > 0) inRows.push({ ...x, round: r.number });
-    if (x.eliminated) outRows.push({ ...x, round: r.number });
-  }
-  inRows.sort((a, b) => b.round - a.round || b.votes_in - a.votes_in);
-  const row = (x, mode) => `<li class="person"><div class="avatar ${x.photo ? '' : 'noimg'}">${x.photo ? `<img src="${esc(x.photo)}" alt="" loading="lazy">` : PERSON_ICON}</div>
-    <div class="who"><strong>${esc(x.name)}</strong><small>${x.party_logo ? `<img class="plogo" src="${esc(x.party_logo)}" alt="" loading="lazy">` : ''}${esc(x.party || '')}
-    · round ${x.round} · ${mode === 'in' ? `${fmt(x.votes_in)} ${esc(t('supportTotal'))}` : `${fmt(x.votes_out)} vote out / ${fmt(x.votes_in)} vote in`}</small></div></li>`;
-  $('#inCount').textContent = String(inRows.length); $('#outCount').textContent = String(outRows.length);
-  $('#inList').innerHTML = inRows.length ? `<ul class="people">${inRows.map(x => row(x, 'in')).join('')}</ul>` : `<div class="empty">${esc(contest?.results_paused ? 'Results publication is paused.' : t('noPublished'))}</div>`;
-  $('#outList').innerHTML = outRows.length ? `<ul class="people">${outRows.map(x => row(x, 'out')).join('')}</ul>` : `<div class="empty">${esc(t('noElim'))}</div>`;
-  $('#history').innerHTML = rounds.length ? `<ul class="history">${rounds.map(r => `<li><b>Round ${r.number}</b> · ${esc(new Date(r.published_at).toLocaleDateString('en-KE', { dateStyle: 'medium', timeZone: 'Africa/Nairobi' }))} · ${fmt(r.total_ballots)} ballots · ${esc(r.outcome || '')}</li>`).join('')}</ul>`
+  $('#history').innerHTML = rounds.length ? `<ul class="history">${rounds.map(r => `<li><b>Round ${r.number}</b> · ${esc(new Date(r.published_at).toLocaleDateString('en-KE', { dateStyle: 'medium', timeZone: 'Africa/Nairobi' }))} · ${fmt(r.total_ballots)} votes · ${esc(r.outcome || '')}</li>`).join('')}</ul>`
     : `<div class="empty">${esc(t('noHistory'))}</div>`;
 }
 

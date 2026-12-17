@@ -187,12 +187,12 @@ function homePage() {
     </div>
   </article>
 </section>
-<section class="res" aria-label="Published results for the selected contest">
+<section class="res" aria-label="Live votes">
   <article class="card res-in"><div class="card-b">
-    <div class="res-h"><span class="res-ico" aria-hidden="true">${icon('arrow-up', 'lg')}</span><h2 data-i18n="votedIn">voted in</h2><span class="count" id="inCount">0</span></div>
+    <div class="res-h"><span class="res-ico" aria-hidden="true">${icon('arrow-up', 'lg')}</span><h2><span class="livetag"><i></i></span><span data-i18n="liveVotedIn">Live: voted in</span></h2><span class="count" id="inCount" title="Today">0</span></div>
     <p class="small dim" id="inScope" style="margin:6px 0 10px">Select a contest</p><div id="inList"></div></div></article>
   <article class="card res-out"><div class="card-b">
-    <div class="res-h"><span class="res-ico" aria-hidden="true">${icon('arrow-down', 'lg')}</span><h2 data-i18n="votedOut">voted out</h2><span class="count" id="outCount">0</span></div>
+    <div class="res-h"><span class="res-ico" aria-hidden="true">${icon('arrow-down', 'lg')}</span><h2><span class="livetag"><i></i></span><span data-i18n="liveVotedOut">Live: voted out</span></h2><span class="count" id="outCount" title="Today">0</span></div>
     <p class="small dim" id="outScope" style="margin:6px 0 10px">Select a contest</p><div id="outList"></div></div></article>
 </section>
 <section class="solo">
@@ -208,6 +208,10 @@ function homePage() {
 function areaSections({ cfg, childrenTitle, childrenHtml }) {
   const data = `<script type="application/json" id="areaData">${JSON.stringify({ code: cfg.code, county: cfg.county, constituency: cfg.constituency, seats: cfg.seats }).replace(/</g, '\\u003c')}</script>`;
   return `${data}<section class="races" id="areaRaces" aria-label="Races"></section>
+<section class="res" aria-label="Live votes" style="margin-top:16px">
+  <article class="card res-in"><div class="card-b"><div class="res-h"><span class="res-ico" aria-hidden="true">${icon('arrow-up', 'lg')}</span><h2><span class="livetag"><i></i></span><span data-i18n="liveVotedIn">Live: voted in</span></h2><span class="count" id="inCount">0</span></div><div id="inList" style="margin-top:8px"></div></div></article>
+  <article class="card res-out"><div class="card-b"><div class="res-h"><span class="res-ico" aria-hidden="true">${icon('arrow-down', 'lg')}</span><h2><span class="livetag"><i></i></span><span data-i18n="liveVotedOut">Live: voted out</span></h2><span class="count" id="outCount">0</span></div><div id="outList" style="margin-top:8px"></div></div></article>
+</section>
 ${childrenHtml ? `<h2 class="sub-h">${esc(childrenTitle)}</h2>${childrenHtml}` : ''}`;
 }
 const holdersHtml = list => list.length ? `<ul class="grid-list">${list.map(personCard).join('')}</ul><p class="small dim" style="margin-top:6px">From the KITI leaders file dated 16 December 2026. Officeholders are not presented as 2027 candidates.</p>` : '<p class="small dim">No officeholder record yet.</p>';
@@ -222,7 +226,7 @@ function areaPages(areas, directory) {
   for (const w of areas.wards) { vConst[w[2]] = (vConst[w[2]] || 0) + (w[3] || 0); vCounty[constCounty[w[2]]] = (vCounty[constCounty[w[2]]] || 0) + (w[3] || 0); }
   const byCounty = new Map();
   for (const p of directory) if (p.county_code) (byCounty.get(p.county_code) || byCounty.set(p.county_code, []).get(p.county_code)).push(p);
-  const countyList = [];
+  const countyList = []; const countyCode = Object.fromEntries(areas.counties.map(([c, n]) => [slug(n), c]));
 
   for (const [code, name] of areas.counties) {
     const s = slug(name); countyList.push([s, name]);
@@ -235,11 +239,11 @@ function areaPages(areas, directory) {
     const cfg = { code, level: 'county', name: `${name} County`, county: code, seats: ['governor', 'senator', 'woman_rep', 'president'], voters: vCounty[code] || 0,
       links: Object.fromEntries(consts.map(c => ['C' + c[0], `/constituencies/${slug(c[1])}/`])), names: Object.fromEntries(consts.map(c => ['C' + c[0], c[1]])) };
     const children = `<div class="chips">${consts.map(([cc, cn]) => `<a class="chip" href="/constituencies/${slug(cn)}/">${esc(cn)}</a>`).join('')}</div>`;
-    const body = `${crumbs(items)}<section class="page area-page"><h1>${esc(name)} County</h1>
+    const body = `${crumbs(items)}<section class="page area-page"><h1 class="with-flag">${flag(code, 'lg')}${esc(name)} County</h1>
 ${areaSections({ cfg, childrenTitle: 'Constituencies', childrenHtml: children })}</section>`;
     add(`/counties/${s}/`, layout({ title: `${name} County: leaders, seats and simulation`, description: `${name} County, Kenya: Governor, Senator and Woman Representative, ${consts.length} constituencies, ${fmtN(vCounty[code])} registered voters, KITI contests and a results simulator.`, pathname: `/counties/${s}/`, body, jsonld: [crumbLd(items)], script: '/assets/area.js' }), 0.7);
   }
-  add('/counties/', layout({ title: 'Kenya\'s 47 counties', description: 'Browse all 47 counties of Kenya, their elective seats and simulations.', pathname: '/counties/', body: `${crumbs([['/', 'Home'], ['/counties/', 'Counties']])}<section class="page"><h1>47 counties</h1><ul class="grid-list">${countyList.sort((a, b) => a[1].localeCompare(b[1])).map(([s, n]) => `<li><a href="/counties/${s}/">${esc(n)} County</a></li>`).join('')}</ul></section>` }), 0.6);
+  add('/counties/', layout({ title: 'Kenya\'s 47 counties', description: 'Browse all 47 counties of Kenya, their elective seats and simulations.', pathname: '/counties/', body: `${crumbs([['/', 'Home'], ['/counties/', 'Counties']])}<section class="page"><h1>47 counties</h1><ul class="grid-list">${countyList.sort((a, b) => a[1].localeCompare(b[1])).map(([s, n]) => `<li><a href="/counties/${s}/" class="county-link">${flag(countyCode[s])}<span>${esc(n)} County</span></a></li>`).join('')}</ul></section>` }), 0.6);
 
   for (const [code, name, cc] of areas.constituencies) {
     const s = slug(name); const cname = countyName[cc];
@@ -249,7 +253,7 @@ ${areaSections({ cfg, childrenTitle: 'Constituencies', childrenHtml: children })
     const cfg = { code: 'C' + code, level: 'constituency', name, county: cc, seats: ['mp', 'president'], voters: vConst[code] || 0,
       links: Object.fromEntries(wards.map(w => ['W' + w[0], `/wards/${wardSlug(w)}/`])), names: Object.fromEntries(wards.map(w => ['W' + w[0], w[1]])) };
     const children = `<div class="chips">${wards.map(w => `<a class="chip" href="/wards/${wardSlug(w)}/">${esc(w[1])}</a>`).join('')}</div>`;
-    const body = `${crumbs(items)}<section class="page area-page"><h1>${esc(name)}</h1>
+    const body = `${crumbs(items)}<section class="page area-page"><h1 class="with-flag">${flag(cc)}${esc(name)}</h1>
 ${areaSections({ cfg, childrenTitle: 'Wards', childrenHtml: children })}</section>`;
     add(`/constituencies/${s}/`, layout({ title: `${name} constituency, ${cname} County`, description: `${name} constituency in ${cname} County, Kenya: MP, ${wards.length} wards, ${fmtN(vConst[code])} registered voters, KITI contests and a results simulator.`, pathname: `/constituencies/${s}/`, body, jsonld: [crumbLd(items)], script: '/assets/area.js' }), 0.6);
   }
@@ -261,11 +265,12 @@ ${areaSections({ cfg, childrenTitle: 'Wards', childrenHtml: children })}</sectio
     const cfg = { code: 'W' + code, level: 'ward', name: `${name} Ward`, county: cc, constituency: 'C' + kc, seats: ['mca', 'mp'], voters: voters || 0,
       links: Object.fromEntries(sib.map(x => ['W' + x[0], `/wards/${wardSlug(x)}/`])), names: Object.fromEntries(sib.map(x => ['W' + x[0], x[1]])) };
     const children = `<div class="chips">${sib.filter(x => x[0] !== code).map(x => `<a class="chip" href="/wards/${wardSlug(x)}/">${esc(x[1])}</a>`).join('')}</div>`;
-    const body = `${crumbs(items)}<section class="page area-page"><h1>${esc(name)} Ward</h1>
+    const body = `${crumbs(items)}<section class="page area-page"><h1 class="with-flag">${flag(cc)}${esc(name)} Ward</h1>
 ${areaSections({ cfg, childrenTitle: `Other wards in ${kname}`, childrenHtml: children })}</section>`;
     add(`/wards/${s}/`, layout({ title: `${name} Ward, ${kname}, ${cname} County`, description: `${name} Ward in ${kname} constituency, ${cname} County: ${fmtN(voters)} registered voters, the MCA contest on KITI and a results simulator.`, pathname: `/wards/${s}/`, body, jsonld: [crumbLd(items)], script: '/assets/area.js' }), 0.4);
   }
 }
+const flag = (code, cls = '') => code && /^[0-9]{3}$/.test(code) ? `<img class="flag ${cls}" src="/media/flags/${code}.webp" alt="" width="60" height="40" loading="lazy">` : '';
 const fmtN = n => Number(n || 0).toLocaleString('en-KE');
 
 function leaderPages(directory) {
