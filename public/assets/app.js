@@ -1,3 +1,4 @@
+import { mountPublished } from './round-cards.js';
 import { PERSON_ICON, uncache, $, $$, esc, initials, fmt, rpc, cached, settings, toast, sheet, openSignIn, openReport, openNominate, currentUser, initShell, icon, t } from './common.js';
 import { renderLive } from './feed.js';
 import { withTimeout } from './timeout.js';
@@ -459,3 +460,5 @@ main().then(() => {
   document.getElementById('basicHome').setAttribute('role', 'alert');
 });
 
+
+mountPublished();

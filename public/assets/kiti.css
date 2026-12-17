@@ -695,3 +695,16 @@ html:not(.home-ready) #basicHome ~ #seats,
   .map-column .live-card { order: 1; margin-top: 0; }
 }
 .map-column .vtag { white-space: normal; font-size: inherit; }
+
+.results-page { width:100%; max-width:1180px; min-width:0 }
+#output { grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr)); align-items:start }
+#output > :not(.result-card) { grid-column:1/-1 }
+.result-card,.home-rounds,#output { min-width:0; scroll-margin-top:90px }
+.home-rounds:not(:empty) { margin-top:16px; order:2 }
+.result-card .result-top { padding:16px; overflow-wrap:anywhere }
+.result-card h2 { font-size:23px }
+.result-card .result-row { grid-template-columns:minmax(0,1fr) 54px 60px; padding:10px 12px; gap:6px }
+.result-card [hidden] { display:none }
+.result-card .result-actions { padding:14px 8px 18px }
+.round-pages { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px; padding:14px 6px 8px; font-size:14px }
+.round-pages button:disabled { opacity:.5; cursor:default }

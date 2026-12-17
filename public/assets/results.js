@@ -1,6 +1,6 @@
 import { initShell, $, esc, fmt, rpc } from './common.js';
 initShell();
-const seats = { president:'President', governor:'Governor', senator:'Senator', woman_rep:'Woman Representative', mp:'Member of Parliament', mca:'MCA' };
+import { card, seats, pages } from './round-cards.js';
 const options = Object.entries(seats).map(([k,v]) => `<option value="${k}">${v}</option>`).join('');
 const root = $('#resultsRoot');
 root.innerHTML = `<div class="result-switch" role="group" aria-label="Results view">
@@ -10,30 +10,12 @@ const filters = $('#filters'), out = $('#output');
 let generation = 0, timer, current, selection = 'president', area = 'KE', areas;
 const empty = (heading,body,actions='') => `<div class="card result-empty"><svg width="84" height="62" viewBox="0 0 84 62" aria-hidden="true"><g stroke="currentColor" stroke-width="2"><rect x="10" y="30" width="16" height="22" rx="4" fill="var(--sky)"/><rect x="34" y="7" width="16" height="45" rx="4" fill="var(--lime)"/><rect x="58" y="18" width="16" height="34" rx="4" fill="var(--sun)"/><path d="M4 56H80"/></g></svg>
 <h2>${esc(heading)}</h2><p>${esc(body)}</p><div class="result-actions">${actions}</div></div>`;
-function card(c,r,live=false) {
-  const rows = r.results;
-  const total = Number(r.total_ballots);
-  const seat = seats[c.seat] || c.seat;
-  return `<article class="card result-card">
-    <div class="result-top"><div><p class="label">${live?'Live results':'Published results'} · Round ${esc(r.number)} ${c.season?'· '+esc(c.season):''}</p>
-    <h2>${esc(c.area)} · ${esc(seat)}</h2></div><b class="result-total">${fmt(total)} ${total===1?'ballot':'ballots'}</b></div>
-    ${r.outcome?`<p class="result-note">${esc(r.outcome)}</p>`:''}
-    <div class="result-row result-key"><span>Aspirant / Party</span><span>Vote in</span><span>Vote out</span></div>
-    ${rows.map(x=>{
-      const yes = Number(x.votes_in), no = Number(x.votes_out);
-      const width = n => total ? Math.min(100,100*n/total) : 0;
-      return `<div class="result-row"><div><strong>${esc(x.name)}</strong><small>${esc(x.party || '—')}${x.eliminated?' · Voted out':''}</small></div>
-        <b>${fmt(yes)}</b><b>${fmt(no)}</b>
-        <div class="result-bar" aria-hidden="true"><i style="width:${width(yes)}%"></i><i style="width:${width(no)}%"></i></div></div>`;
-    }).join('')}
-    <div class="result-actions" data-export-skip><a class="btn sm ghost" href="/#seat=${encodeURIComponent(c.seat)}&area=${encodeURIComponent(c.area_code)}">Open race</a>
-    <button class="btn lime sm" data-jpg="${live?'live':'published'}-round-${esc(r.number)}">Download JPG</button></div></article>`;
-}
 async function show(mode) {
   current=mode;
   const id=++generation;
   clearTimeout(timer);
   root.querySelectorAll('.result-switch button').forEach(b=>b.setAttribute('aria-pressed',String(mode===b.dataset.mode)));
+  out.onclick=null;
   filters.innerHTML='';
   out.innerHTML='<p class="result-note">Loading results…</p>';
   try {
@@ -48,9 +30,10 @@ async function show(mode) {
       filters.innerHTML=`<input class="field" type="search" aria-label="Search results" placeholder="Search area, aspirant or party"><select aria-label="Filter by seat" class="field"><option value="">All seats</option>${options}</select><button class="btn ghost" data-reset>Reset</button>`;
       function filter(){
         const q=$('input',filters).value.trim().toLowerCase(), seat=$('select',filters).value;
-        out.innerHTML=data.contests.filter(c=>!seat||seat===c.seat).flatMap(c=>c.rounds.filter(r=>
+        const pairs=data.contests.filter(c=>!seat||seat===c.seat).flatMap(c=>c.rounds.filter(r=>
           !q||[c.area,...r.results.flatMap(x=>[x.name,x.party])].join(' ').toLowerCase().includes(q)
-        ).map(r=>card(c,r))).join('')||empty('No matching rounds','Try another area, name or seat.');
+        ).map(r=>[c,r]));
+        pages(out,pairs,6,empty('No matching rounds','Try another area, name or seat.'));
       }
       filters.oninput=filter;
       $('[data-reset]',filters).onclick=()=>{ $('input',filters).value=''; $('select',filters).value=''; filter(); };
@@ -82,8 +65,10 @@ async function show(mode) {
         else {
           const name=area==='KE'?'Kenya':$('#areaSelect').selectedOptions[0].textContent;
           const results=live.rows.map(x=>({...x,votes_in:x.in,votes_out:x.out})).sort((a,b)=>b.votes_in-a.votes_in);
+          const first = [...out.querySelectorAll('[data-candidate]')].findIndex(row=>!row.hidden);
+          const page = Math.max(0,Math.floor(Math.min(first,results.length-1)/5));
           out.innerHTML=`<p class="result-note">Updated ${new Date().toLocaleTimeString('en-GB',{timeZone:'Africa/Nairobi'})} EAT · Refreshes every 45 seconds</p>`+
-            card({seat:selection,area:name,area_code:area},{number:d.current_round.number,total_ballots:live.total,results},true);
+            card({seat:selection,area:name,area_code:area},{number:d.current_round.number,total_ballots:live.total,results},true,page);
         }
       }
       timer=setTimeout(refresh,45000);
