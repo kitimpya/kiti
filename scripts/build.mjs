@@ -180,6 +180,7 @@ function homePage(areas) {
 <script type="application/json" id="homeAreas">${JSON.stringify(areas).replace(/</g, '\\u003c')}</script>
 <nav class="seats" id="seats" aria-label="Choose an elective seat"></nav>
 <section class="stage">
+  <div class="map-column">
   <article class="card" aria-label="Map of Kenya">
     <div class="card-h"><div class="crumbs" id="crumbs" aria-label="Selected area"></div><a class="btn sm ghost" id="areaPageLink" href="#" hidden>${icon('external-link', 'sm')}Area page</a></div>
     <div class="search">${icon('search')}
@@ -200,6 +201,15 @@ function homePage(areas) {
       <select id="mapSeat" class="field sm"><option value="president">President, by county</option><option value="governor">Governor</option><option value="senator">Senator</option><option value="woman_rep">Woman Representative</option></select>
       <div class="legend" id="liveLegend" aria-live="polite"></div></div>
   </article>
+<section class="live-card card" aria-label="Live votes">
+  <div class="card-b">
+    <div class="live-h"><h2><span class="livetag"><i></i></span><span data-i18n="liveVotes">Live votes</span></h2>
+      <div class="live-tot"><span class="lt in" title="Vote in today">↑ <b id="inCount">0</b></span><span class="lt out" title="Vote out today">↓ <b id="outCount">0</b></span></div></div>
+    <p class="small dim" id="liveScope" style="margin:2px 0 8px">Across Kenya</p><div id="liveList"></div>
+    <button class="btn sm ghost" type="button" style="margin-top:14px" data-jpg="live-votes">Download JPG</button>
+  </div>
+</section>
+  </div>
   <article class="card contest" aria-live="polite" aria-labelledby="contestTitle">
     <div class="card-b" style="border-bottom:var(--b) solid var(--line)">
       <p class="eyebrow" id="eyebrow">national contest</p>
@@ -222,14 +232,7 @@ function homePage(areas) {
     </div>
   </article>
 </section>
-<section class="live-card card" aria-label="Live votes">
-  <div class="card-b">
-    <div class="live-h"><h2><span class="livetag"><i></i></span><span data-i18n="liveVotes">Live votes</span></h2>
-      <div class="live-tot"><span class="lt in" title="Vote in today">↑ <b id="inCount">0</b></span><span class="lt out" title="Vote out today">↓ <b id="outCount">0</b></span></div></div>
-    <p class="small dim" id="liveScope" style="margin:2px 0 8px">Across Kenya</p><div id="liveList"></div>
-    <button class="btn sm ghost" type="button" style="margin-top:14px" data-jpg="live-votes">Download JPG</button>
-  </div>
-</section>
+
 <section class="solo">
   <article class="card"><div class="card-b"><h2 style="font-size:24px;margin-bottom:10px" data-i18n="history">Round history</h2><div id="history"></div></div></article>
 </section>`;
