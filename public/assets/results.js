@@ -28,6 +28,8 @@ async function show(mode) {
           '<button class="btn lime" data-mode="live">View live results</button><a class="btn ghost" href="/">Explore the map</a>');return;
       }
       filters.innerHTML=`<input class="field" type="search" aria-label="Search results" placeholder="Search area, aspirant or party"><select aria-label="Filter by seat" class="field"><option value="">All seats</option>${options}</select><button class="btn ghost" data-reset>Reset</button>`;
+      // Keep the existing order within each group before filtering and pagination.
+      data.contests.sort((a,b)=>Number(b.seat==='president')-Number(a.seat==='president'));
       function filter(){
         const q=$('input',filters).value.trim().toLowerCase(), seat=$('select',filters).value;
         const pairs=data.contests.filter(c=>!seat||seat===c.seat).flatMap(c=>c.rounds.filter(r=>
