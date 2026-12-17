@@ -202,10 +202,15 @@ function nextReveal(spec) {
 function startClock(target, label) {
   clearInterval(clockTimer);
   $('#clockLabel').textContent = label;
+  const ok = Number.isFinite(target) && target > Date.now() - 1000;
+  const at = ok ? new Date(target).toLocaleTimeString('en-KE', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Nairobi' }) : '';
+  const tz = $('#clockTz'); if (tz) tz.textContent = ok ? `at ${at} · Nairobi time` : 'Nairobi time';
+  if (!ok) { $('#clock').textContent = 'soon'; return; }
   const tick = () => {
     const s = Math.max(0, Math.floor((target - Date.now()) / 1000));
-    $('#clock').textContent = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(x => String(x).padStart(2, '0')).join(':');
-    if (s === 0) { clearInterval(clockTimer); update(); }
+    const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = s % 60;
+    $('#clock').textContent = (h ? `${h}:` : '') + [m, sec].map(x => String(x).padStart(2, '0')).join(':');
+    if (s === 0) { clearInterval(clockTimer); setTimeout(() => { uncache('contest:'); update(); }, 3000); }
   };
   tick(); clockTimer = setInterval(tick, 1000);
 }
@@ -223,7 +228,7 @@ async function renderContest() {
     $('#contestLoc').textContent = '';
     $('#kRound').textContent = $('#kStatus').textContent = $('#kLeft').textContent = '–';
     body.innerHTML = `<div class="empty"><b>${esc(t(lvl === 'county' ? 'pickCounty' : lvl === 'constituency' ? 'pickConstituency' : 'pickWard'))}</b>${esc(t('search'))}.</div>`;
-    renderResults(null); startClock(nextReveal((await settings()).daily_reveal_time), t('nextReveal') + ' · EAT');
+    renderResults(null); startClock(nextReveal((await settings()).daily_reveal_time), t('nextReveal'));
     $('#shareBtn').disabled = true; return;
   }
   $('#shareBtn').disabled = false;
@@ -271,7 +276,7 @@ async function renderContest() {
   $$('#contestBody [data-nominate]').forEach(b => b.addEventListener('click', () => openNominate({ seat, area })));
 
   if (round?.is_open) startClock(new Date(round.closes_at).getTime(), t('closesIn'));
-  else startClock(nextReveal(cfg.daily_reveal_time), `${t('nextReveal')} · EAT`);
+  else startClock(nextReveal(cfg.daily_reveal_time), t('nextReveal'));
   renderResults(contest);
 }
 
