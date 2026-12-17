@@ -672,3 +672,16 @@ html:not(.home-ready) #basicHome ~ #seats,
 #basicHome p {margin-bottom:12px}
 .maploading button {pointer-events:auto}
 .basic-dialog[open] {position:fixed;top:0;left:0;margin:0;z-index:10000;background:var(--scrim);overflow:auto}
+
+/* Keep both server counters visible on phones. */
+@media (max-width:760px) {
+  .bar .pill > .hide-s:not(.dim) { display:inline; }
+  .bar .pill { flex-wrap:wrap; justify-content:center; gap:2px 10px; border-radius:16px; }
+  .bar .pill .blink { margin-right:-4px; }
+  .bar .barright { min-width:0; }
+}
+@media (max-width:440px) {
+  .bar .pill { display:grid; grid-template-columns:auto 1fr; gap:1px 6px; padding:4px 10px; font-size:12px; }
+  .bar .pill .blink { margin:0; }
+  .bar .pill > .hide-s:not(.dim) { grid-column:2; }
+}
