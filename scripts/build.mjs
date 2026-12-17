@@ -88,7 +88,7 @@ ${noindex ? '<meta name="robots" content="noindex, nofollow">' : ''}
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(canonical)}">
 <meta property="og:image" content="${esc(SITE + ogImage)}">
-<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:width" content="${pathname === '/' ? 1360 : 1200}"><meta property="og:image:height" content="${pathname === '/' ? 714 : 630}">
 <meta property="og:locale" content="en_KE">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(fullTitle)}">
@@ -240,7 +240,7 @@ function homePage(areas) {
     { '@context': 'https://schema.org', '@type': 'WebSite', name: 'KITI.CO.KE', url: SITE + '/', inLanguage: ['en', 'sw'], description: 'Independent, unofficial Kenyan political information and public participation platform.' },
     { '@context': 'https://schema.org', '@type': 'Organization', name: 'KITI.CO.KE', url: SITE + '/', logo: SITE + '/icon-512.png', slogan: 'Every seat matters.' }
   ];
-  add('/', layout({ title: 'KITI.CO.KE · Kiti ni ya nani? Every seat matters.', description: 'Explore Kenyan leaders by county, constituency and ward, compare profiles and take part in clearly labelled unofficial rounds. Independent and not affiliated with the IEBC.', pathname: '/', body, jsonld, script: '/assets/app.js' }), 1.0);
+  add('/', layout({ title: 'KITI.CO.KE · Kiti ni ya nani? Every seat matters.', description: 'Explore Kenyan leaders by county, constituency and ward, compare profiles and take part in clearly labelled unofficial rounds. Independent and not affiliated with the IEBC.', pathname: '/', ogImage: '/media/kiti-homepage.jpg', body, jsonld, script: '/assets/app.js' }), 1.0);
 }
 
 function areaSections({ cfg, childrenTitle, childrenHtml }) {
@@ -453,6 +453,9 @@ async function versionAssets() {
 async function main() {
   await fs.rm(OUT, { recursive: true, force: true });
   await copyDir(path.join(ROOT, 'public'), OUT);
+  await fs.mkdir(path.join(OUT, 'media'), { recursive: true });
+  const screenshot = await fs.readFile(path.join(ROOT, 'scripts/home.jpg.b64'), 'utf8');
+  await fs.writeFile(path.join(OUT, 'media/kiti-homepage.jpg'), Buffer.from(screenshot, 'base64'));
   await versionAssets();
   const areas = JSON.parse(await fs.readFile(path.join(ROOT, 'public/data/areas.json'), 'utf8'));
   const data = await loadData();
