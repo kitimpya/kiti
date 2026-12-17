@@ -12,6 +12,16 @@ async function toWebpB64(file, size = 320, portrait = true) {
   const buf = new Uint8Array(await blob.arrayBuffer()); let bin = ''; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode(...buf.subarray(i, i + 8192));
   return btoa(bin);
 }
+// Wide banner: keep the aspect ratio, at most 1456 px wide, under the 400 KB limit.
+async function toWebpWide(file) {
+  const bmp = await createImageBitmap(file); const k = Math.min(1, 1456 / bmp.width);
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  let q = 0.86, blob;
+  do { blob = await new Promise(r => c.toBlob(r, 'image/webp', q)); q -= 0.12; } while (blob.size > 380000 && q > 0.3);
+  const buf = new Uint8Array(await blob.arrayBuffer()); let bin = ''; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode(...buf.subarray(i, i + 8192));
+  return btoa(bin);
+}
 function pickFile() { return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = () => res(i.files[0] || null); i.click(); }); }
 async function uploadMedia(payload) {
   const { data } = await (await supa()).auth.getSession();
@@ -113,7 +123,6 @@ const views = {
   async settings() {
     const o = await call('kiti_admin_overview'); const s = o.settings;
     body().innerHTML = `<h2>Settings</h2>
-      <p class="notice">${icon('info', 'sm')}<span>Do not enable public voting until the security, privacy (ODPC) and legal reviews in docs/LAUNCH_CHECKLIST.md are signed off.</span></p>
       <form id="sf" style="display:grid;gap:12px;max-width:520px;margin-top:10px">
         <label class="check"><input type="checkbox" name="public_voting_enabled" ${s.public_voting_enabled ? 'checked' : ''}> Public voting enabled</label>
         <label class="check"><input type="checkbox" name="aspirant_registration_enabled" ${s.aspirant_registration_enabled ? 'checked' : ''}> Aspirant registration enabled</label>
@@ -121,7 +130,46 @@ const views = {
         <label class="check"><input type="checkbox" name="paused" ${s.results_publication_paused?.paused ? 'checked' : ''}> Pause results publication (legal blackout)</label>
         <label>Pause reason (shown publicly)<input class="field" name="reason" value="${esc(s.results_publication_paused?.reason || '')}"></label>
         <label>Season label<input class="field" name="season" value="${esc(s.season)}"></label>
-        <button class="btn lime">Save settings</button></form>`;
+        <button class="btn lime">Save settings</button></form>
+      <h2 style="margin-top:24px">Top bar</h2>
+      <p class="small dim">A strip across the top of every page. Leave it off to hide it.</p>
+      <form id="tbf" style="display:grid;gap:10px;max-width:620px;margin-top:8px">
+        <label class="check"><input type="checkbox" name="enabled" ${s.top_bar?.enabled ? 'checked' : ''}> Show the top bar</label>
+        <label>Short label (bold, optional) <input class="field" name="label" maxlength="20" value="${esc(s.top_bar?.label || '')}"></label>
+        <label>Text <input class="field" name="text" maxlength="160" value="${esc(s.top_bar?.text || '')}"></label>
+        <label>Text people can copy (optional, adds a Copy button) <input class="field" name="copy" maxlength="200" value="${esc(s.top_bar?.copy || '')}"></label>
+        <label>Link (https://…, optional) <input class="field" name="link" type="url" value="${esc(s.top_bar?.link || '')}"></label>
+        <label>Link button text <input class="field" name="link_label" maxlength="30" value="${esc(s.top_bar?.link_label || '')}"></label>
+        <button class="btn lime">Save top bar</button></form>
+      <h2 style="margin-top:24px">Sponsor banner</h2>
+      <p class="small dim">Shown on the home page and on county, constituency and ward pages, marked "Sponsored". Wide images work best (about 1200 × 200).</p>
+      <form id="spf" style="display:grid;gap:10px;max-width:620px;margin-top:8px">
+        <label class="check"><input type="checkbox" name="enabled" ${s.sponsor?.enabled ? 'checked' : ''}> Show the sponsor banner</label>
+        <div id="spPrev">${s.sponsor?.image ? `<img src="${esc(s.sponsor.image)}" alt="" style="max-width:100%;border-radius:10px;border:1px solid var(--line)">` : '<p class="small dim">No banner uploaded yet.</p>'}</div>
+        <div><button type="button" class="btn" id="spUp">${icon('plus', 'sm')}Upload banner image</button></div>
+        <label>Link when clicked (https://…) <input class="field" name="link" type="url" value="${esc(s.sponsor?.link || '')}"></label>
+        <label>Sponsor name (for screen readers) <input class="field" name="alt" maxlength="80" value="${esc(s.sponsor?.alt || 'Sponsor')}"></label>
+        <button class="btn lime">Save sponsor banner</button></form>`;
+    $('#tbf').onsubmit = async e => {
+      e.preventDefault(); const f = new FormData(e.target);
+      const v = { enabled: f.has('enabled'), label: f.get('label').trim(), text: f.get('text').trim(), copy: f.get('copy').trim(), link: f.get('link').trim(), link_label: f.get('link_label').trim() };
+      try { await call('kiti_admin_set_setting', { p_key: 'top_bar', p_value: v }); toast('Top bar saved. It shows on pages within a minute.'); } catch (err) { toast(err.message); }
+    };
+    let banner = s.sponsor?.image || '';
+    $('#spUp').onclick = async () => {
+      const file = await pickFile(); if (!file) return;
+      try {
+        toast('Uploading…');
+        const r = await uploadMedia({ kind: 'sponsor', image_b64: await toWebpWide(file) });
+        banner = r.url; $('#spPrev').innerHTML = `<img src="${esc(banner)}" alt="" style="max-width:100%;border-radius:10px;border:1px solid var(--line)">`; toast('Uploaded. Now save.');
+      } catch (err) { toast(err.message); }
+    };
+    $('#spf').onsubmit = async e => {
+      e.preventDefault(); const f = new FormData(e.target);
+      if (f.has('enabled') && !banner) { toast('Upload a banner image first.'); return; }
+      const v = { enabled: f.has('enabled'), image: banner, link: f.get('link').trim(), alt: f.get('alt').trim() || 'Sponsor' };
+      try { await call('kiti_admin_set_setting', { p_key: 'sponsor', p_value: v }); toast('Sponsor banner saved.'); } catch (err) { toast(err.message); }
+    };
     $('#sf').onsubmit = async e => {
       e.preventDefault(); const f = new FormData(e.target);
       const changes = [['public_voting_enabled', f.has('public_voting_enabled')], ['aspirant_registration_enabled', f.has('aspirant_registration_enabled')],

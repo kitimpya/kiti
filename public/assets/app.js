@@ -1,5 +1,5 @@
 import { PERSON_ICON, uncache, $, $$, esc, initials, fmt, rpc, cached, settings, toast, sheet, openSignIn, openReport, openNominate, currentUser, initShell, icon, t } from './common.js';
-import { renderFeed } from './feed.js';
+import { renderLive } from './feed.js';
 import { KenyaMap, loadCounties, loadConstituencies, loadWards } from './map.js';
 
 const SEATS = [
@@ -326,7 +326,7 @@ function startLive() {
 
 function renderResults(contest) {
   const scope = contest?.contest ? $('#contestTitle').textContent : t('acrossKenya');
-  renderFeed({ inList: $('#inList'), outList: $('#outList'), inCount: $('#inCount'), outCount: $('#outCount'), inScope: $('#inScope'), outScope: $('#outScope'),
+  renderLive({ list: $('#liveList'), inCount: $('#inCount'), outCount: $('#outCount'), scope: $('#liveScope'),
     seat: contest?.contest ? state.seat : null, area: contest?.contest ? contestArea() : null, scopeLabel: scope });
   const rounds = contest?.published_rounds || [];
   $('#history').innerHTML = rounds.length ? `<ul class="history">${rounds.map(r => `<li><b>Round ${r.number}</b> · ${esc(new Date(r.published_at).toLocaleDateString('en-KE', { dateStyle: 'medium', timeZone: 'Africa/Nairobi' }))} · ${fmt(r.total_ballots)} votes · ${esc(r.outcome || '')}</li>`).join('')}</ul>`

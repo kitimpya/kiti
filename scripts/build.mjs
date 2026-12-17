@@ -89,6 +89,7 @@ ${jsonld.map(j => `<script type="application/ld+json">${JSON.stringify(j).replac
 </head>
 <body>
 <a class="skip btn sm" href="#main">Skip to content</a>
+<div class="topstrip" id="topBar" hidden></div>
 <header class="bar">
   <a class="brand" href="/" aria-label="KITI.CO.KE home"><img src="/media/kiti-logo.svg" width="32" height="32" alt=""><span>kiti<b>.co.ke</b></span></a>
   <nav class="nav" aria-label="Main">${nav.map(([h, l]) => `<a href="${h}"${current === h ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
@@ -101,6 +102,7 @@ ${jsonld.map(j => `<script type="application/ld+json">${JSON.stringify(j).replac
   </div>
 </header>
 <main id="main" class="wrap">
+<aside class="sponsor-slot" id="sponsorSlot" aria-label="Sponsored" hidden></aside>
 ${body}
 </main>
 <footer class="foot">
@@ -187,13 +189,12 @@ function homePage() {
     </div>
   </article>
 </section>
-<section class="res" aria-label="Live votes">
-  <article class="card res-in"><div class="card-b">
-    <div class="res-h"><span class="res-ico" aria-hidden="true">${icon('arrow-up', 'lg')}</span><h2><span class="livetag"><i></i></span><span data-i18n="liveVotedIn">Live: voted in</span></h2><span class="count" id="inCount" title="Today">0</span></div>
-    <p class="small dim" id="inScope" style="margin:6px 0 10px">Select a contest</p><div id="inList"></div></div></article>
-  <article class="card res-out"><div class="card-b">
-    <div class="res-h"><span class="res-ico" aria-hidden="true">${icon('arrow-down', 'lg')}</span><h2><span class="livetag"><i></i></span><span data-i18n="liveVotedOut">Live: voted out</span></h2><span class="count" id="outCount" title="Today">0</span></div>
-    <p class="small dim" id="outScope" style="margin:6px 0 10px">Select a contest</p><div id="outList"></div></div></article>
+<section class="live-card card" aria-label="Live votes">
+  <div class="card-b">
+    <div class="live-h"><h2><span class="livetag"><i></i></span><span data-i18n="liveVotes">Live votes</span></h2>
+      <div class="live-tot"><span class="lt in" title="Vote in today">↑ <b id="inCount">0</b></span><span class="lt out" title="Vote out today">↓ <b id="outCount">0</b></span></div></div>
+    <p class="small dim" id="liveScope" style="margin:2px 0 8px">Across Kenya</p><div id="liveList"></div>
+  </div>
 </section>
 <section class="solo">
   <article class="card"><div class="card-b"><h2 style="font-size:24px;margin-bottom:10px" data-i18n="history">Round history</h2><div id="history"></div></div></article>
@@ -208,9 +209,12 @@ function homePage() {
 function areaSections({ cfg, childrenTitle, childrenHtml }) {
   const data = `<script type="application/json" id="areaData">${JSON.stringify({ code: cfg.code, county: cfg.county, constituency: cfg.constituency, seats: cfg.seats }).replace(/</g, '\\u003c')}</script>`;
   return `${data}<section class="races" id="areaRaces" aria-label="Races"></section>
-<section class="res" aria-label="Live votes" style="margin-top:16px">
-  <article class="card res-in"><div class="card-b"><div class="res-h"><span class="res-ico" aria-hidden="true">${icon('arrow-up', 'lg')}</span><h2><span class="livetag"><i></i></span><span data-i18n="liveVotedIn">Live: voted in</span></h2><span class="count" id="inCount">0</span></div><div id="inList" style="margin-top:8px"></div></div></article>
-  <article class="card res-out"><div class="card-b"><div class="res-h"><span class="res-ico" aria-hidden="true">${icon('arrow-down', 'lg')}</span><h2><span class="livetag"><i></i></span><span data-i18n="liveVotedOut">Live: voted out</span></h2><span class="count" id="outCount">0</span></div><div id="outList" style="margin-top:8px"></div></div></article>
+<section class="live-card card" aria-label="Live votes" style="margin-top:16px">
+  <div class="card-b">
+    <div class="live-h"><h2><span class="livetag"><i></i></span><span data-i18n="liveVotes">Live votes</span></h2>
+      <div class="live-tot"><span class="lt in" title="Vote in today">↑ <b id="inCount">0</b></span><span class="lt out" title="Vote out today">↓ <b id="outCount">0</b></span></div></div>
+    <div id="liveList"></div>
+  </div>
 </section>
 ${childrenHtml ? `<h2 class="sub-h">${esc(childrenTitle)}</h2>${childrenHtml}` : ''}`;
 }

@@ -192,6 +192,31 @@ export function openReport({ targetType = 'site', targetRef = location.pathname,
   });
 }
 
+const safeUrl = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
+export async function renderPromo() {
+  const s = await settings();
+  const tb = s.top_bar, bar = $('#topBar');
+  if (bar && tb?.enabled && (tb.text || tb.copy || tb.link)) {
+    const link = safeUrl(tb.link || '');
+    bar.innerHTML = `<div class="topstrip-in">${tb.label ? `<b>${esc(tb.label)}</b>` : ''}${tb.text ? `<span>${esc(tb.text)}</span>` : ''}
+      ${tb.copy ? `<code>${esc(tb.copy)}</code><button type="button" class="ts-btn" id="tsCopy">copy</button>` : ''}
+      ${link ? `<a class="ts-btn" href="${esc(link)}" target="_blank" rel="noopener sponsored">${esc(tb.link_label || 'open')} ↗</a>` : ''}</div>`;
+    bar.hidden = false;
+    $('#tsCopy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(tb.copy); toast('Copied'); } catch { toast(tb.copy); } });
+  }
+  const sp = s.sponsor, slot = $('#sponsorSlot');
+  const wanted = location.pathname === '/' || /^\/(counties|constituencies|wards)\/[^/]+\/$/.test(location.pathname);
+  if (slot && wanted && sp?.enabled && sp.image) {
+    const img = safeUrl(sp.image), link = safeUrl(sp.link || '');
+    if (img) {
+      slot.innerHTML = `<span class="sp-label">Sponsored</span>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener sponsored">` : ''}<img src="${esc(img)}" alt="${esc(sp.alt || 'Sponsor')}" loading="lazy">${link ? '</a>' : ''}`;
+      slot.hidden = false;
+      const seats = $('#seats'), races = $('#areaRaces');
+      if (location.pathname === '/' && seats) seats.after(slot); else if (races) races.after(slot);
+    }
+  }
+}
+
 export function openMenu() {
   const L = document.documentElement.lang === 'sw';
   sheet(`<p class="label">${icon('menu', 'sm')} menu</p>
@@ -288,6 +313,7 @@ export function initShell({ onLang } = {}) {
   initStats();
   $('#supportBtn')?.addEventListener('click', openSupport);
   $('#tabMore')?.addEventListener('click', openMenu);
+  renderPromo();
   $('#tabNominate')?.addEventListener('click', () => $('#joinBtn')?.click());
   if (!document.body.dataset.ownJoin) $('#joinBtn')?.addEventListener('click', () => openNominate(window.KITI_NOMINATE || {}));
   $$('[data-report]').forEach(b => b.addEventListener('click', () => openReport({ targetType: b.dataset.reportType || 'site', targetRef: b.dataset.report, title: b.dataset.reportTitle || '' })));

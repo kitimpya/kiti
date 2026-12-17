@@ -60,10 +60,16 @@ Deno.serve(async (req) => {
   const { data: allowed } = await asUser.rpc('kiti_photo_auth');
   if (!allowed) return json({ ok: false, error: 'You need the data editor role.' }, 403);
 
-  const slug = clean(body.slug); const data = bytes(body.image_b64 || '');
+  const slug = clean(body.slug || (body.kind === 'sponsor' ? 'sponsor' : '')); const data = bytes(body.image_b64 || '');
   if (!slug || !data) return json({ ok: false, error: 'Send a WebP image under 400 KB.' }, 400);
   const stamp = Date.now().toString(36);
   try {
+    if (body.kind === 'sponsor') {
+      const { data: isAdmin } = await asUser.rpc('kiti_photo_auth');
+      if (!isAdmin) throw new Error('Not allowed');
+      const path = `sponsor/banner-${stamp}.webp`; await put(path, data);
+      return json({ ok: true, url: `${URL_}/storage/v1/object/public/media/${path}` });
+    }
     if (body.kind === 'party') {
       const path = `parties/${slug}-${stamp}.webp`; await put(path, data);
       const { data: r, error } = await admin.rpc('kiti_attach_party_logo', { p_slug: slug, p_path: path, p_actor: u.user.id });
