@@ -166,7 +166,15 @@ function bulkTable(el, { rows, id, search = () => '', head = [], cells, actions 
   render();
 }
 const when = d => d ? new Date(d).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', dateStyle: 'medium', timeStyle: 'short' }) : '';
-let votesTimer;
+let votesTimer, leaderCache;
+async function leaderPicks() {
+  if (leaderCache) return leaderCache;
+  const list = await call('kiti_admin_leaders', { p_filter: 'public' }).catch(() => []);
+  const OFF = { mp: 'MP', senator: 'Senator', woman_rep: 'Woman Rep', governor: 'Governor', mca: 'MCA', president: 'President', deputy_president: 'Deputy President', nominated_senator: 'Nominated Senator', nominated_mp: 'Nominated MP', deputy_governor: 'Deputy Governor' };
+  leaderCache = list.filter(l => !l.duplicate_of).map(l => ({ slug: l.slug, name: l.display_name, cert: l.party_certificate,
+    label: `${l.display_name} — ${OFF[l.office] || l.office || 'leader'}${l.constituency || l.county ? ', ' + (l.constituency || l.county).replace(/ (Constituency|County)$/, '') : ''}${l.party_label ? ' (' + l.party_label + ')' : ''}` }));
+  return leaderCache;
+}
 function hourBars(h = []) {
   const max = Math.max(1, ...h.map(x => x.votes));
   return `<div class="hour-bars" role="img" aria-label="Votes per hour, last 24 hours">${h.map(x => `<div class="hb" title="${esc(x.hour)}: ${fmt(x.votes)} votes"><span style="height:${Math.round(x.votes / max * 100)}%"></span><small>${esc(x.hour.slice(0, 2))}</small></div>`).join('')}</div>`;
@@ -194,23 +202,36 @@ function htmlToText(node) {
 const guard = async fn => { try { await fn(); } catch (e) { body().innerHTML = `<p class="dim">${esc(e.message)}</p>`; } };
 
 const views = {
-  async races(seat = 'governor', areaCode = '047') {
-    const [A, parties] = await Promise.all([fetch('/data/areas.json').then(r => r.json()), rpc('kiti_parties')]);
-    const areaOpts = s => s === 'president' ? [['KE', 'Kenya (national)']]
-      : ['governor', 'senator', 'woman_rep'].includes(s) ? A.counties.map(([c, n]) => [c, n + ' County']).sort((a, b) => a[1].localeCompare(b[1]))
-      : s === 'mp' ? A.constituencies.map(([c, n]) => ['C' + c, n]).sort((a, b) => a[1].localeCompare(b[1]))
-      : A.wards.map(([c, n, k]) => ['W' + c, `${n} (${(A.constituencies.find(x => x[0] === k) || [])[1] || ''})`]).sort((a, b) => a[1].localeCompare(b[1]));
-    const opts = areaOpts(seat); if (!opts.some(o => o[0] === areaCode)) areaCode = opts[0][0];
+  async races(seat = 'president', areaCode = 'KE') {
+    const [A, parties, leaders] = await Promise.all([fetch('/data/areas.json').then(r => r.json()), rpc('kiti_parties'), leaderPicks()]);
+    const byName = (x, y) => x[1].localeCompare(y[1]);
+    const lvl = s2 => s2 === 'president' ? 'country' : ['governor', 'senator', 'woman_rep'].includes(s2) ? 'county' : s2 === 'mp' ? 'constituency' : 'ward';
+    // work out county / constituency / ward from the area code
+    let cty = '', con = '', wrd = '';
+    if (/^\d{3}$/.test(areaCode || '')) cty = areaCode;
+    else if (/^C/.test(areaCode || '')) { con = areaCode; cty = (A.constituencies.find(c => 'C' + c[0] === con) || [])[2] || ''; }
+    else if (/^W/.test(areaCode || '')) { wrd = areaCode; const w = A.wards.find(x => 'W' + x[0] === wrd); con = w ? 'C' + w[2] : ''; cty = (A.constituencies.find(c => 'C' + c[0] === con) || [])[2] || ''; }
+    const L = lvl(seat);
+    if (L === 'country') areaCode = 'KE';
     const partyOpts = sel => `<option value="">Independent</option>${parties.full.map(p => `<option value="${esc(p.certificate)}" ${p.certificate === sel ? 'selected' : ''}>${esc(p.abbreviation)} · ${esc(p.name)}</option>`).join('')}`;
+    const o = (v, l, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(l)}</option>`;
     body().innerHTML = `<h2>Races</h2>
-      <p class="small dim">Pick a race. Drag aspirants (or use the arrows) to set their order on the site; votes still decide who leads. Up to 12 active aspirants per race.</p>
-      <div class="actions" style="margin:10px 0;flex-wrap:wrap">
-        <select class="field sm" id="rSeat">${SEATS.map(s => `<option ${s === seat ? 'selected' : ''}>${s}</option>`).join('')}</select>
-        <input class="field sm" id="rArea" list="rAreas" value="${esc((opts.find(o => o[0] === areaCode) || [])[1] || '')}" style="min-width:240px"><datalist id="rAreas">${opts.map(([, n]) => `<option value="${esc(n)}">`).join('')}</datalist>
-        <button class="btn sm" id="rGo">Open race</button>
-      </div><div id="raceBox"><p class="dim">Loading…</p></div>`;
-    $('#rSeat').onchange = () => views.races($('#rSeat').value, null);
-    $('#rGo').onclick = () => { const hit = opts.find(([, n]) => n === $('#rArea').value); if (hit) views.races(seat, hit[0]); else toast('Pick an area from the list.'); };
+      <p class="small dim">Choose a seat and area to see its contestants, then add, reorder, edit or withdraw them. Up to 12 active contestants per race; new contestants join the open voting round straight away.</p>
+      <div class="race-pick">
+        <label>Seat <select class="field sm" id="rSeat">${SEATS.map(s2 => o(s2, SEATNAME[s2], s2 === seat)).join('')}</select></label>
+        <label ${L === 'country' ? 'hidden' : ''}>County <select class="field sm" id="rCty"><option value="">Choose county</option>${A.counties.slice().sort(byName).map(([c, n]) => o(c, n, c === cty)).join('')}</select></label>
+        <label ${['constituency', 'ward'].includes(L) ? '' : 'hidden'}>Constituency <select class="field sm" id="rCon"><option value="">Choose constituency</option>${A.constituencies.filter(c => c[2] === cty).sort(byName).map(([c, n]) => o('C' + c, n, 'C' + c === con)).join('')}</select></label>
+        <label ${L === 'ward' ? '' : 'hidden'}>Ward <select class="field sm" id="rWrd"><option value="">Choose ward</option>${A.wards.filter(w => 'C' + w[2] === con).sort(byName).map(([c, n]) => o('W' + c, n, 'W' + c === wrd)).join('')}</select></label>
+      </div><div id="raceBox"></div>`;
+    $('#rSeat').onchange = () => { const s2 = $('#rSeat').value, l2 = lvl(s2); views.races(s2, l2 === 'country' ? 'KE' : l2 === 'county' ? (cty || null) : l2 === 'constituency' ? (con || null) : (wrd || null)); };
+    $('#rCty').onchange = () => views.races(seat, L === 'county' ? $('#rCty').value || null : ($('#rCty').value ? 'X' + $('#rCty').value : null));
+    $('#rCon').onchange = () => views.races(seat, L === 'constituency' ? $('#rCon').value || null : ($('#rCon').value ? 'Y' + $('#rCon').value : null));
+    $('#rWrd').onchange = () => views.races(seat, $('#rWrd').value || null);
+    // partial picks (county chosen for an MP race, etc.) are carried as X/Y prefixes
+    if (/^X\d{3}$/.test(areaCode || '')) { $('#rCty').value = areaCode.slice(1); const c2 = areaCode.slice(1); $('#rCon').innerHTML = '<option value="">Choose constituency</option>' + A.constituencies.filter(c => c[2] === c2).sort(byName).map(([c, n]) => o('C' + c, n)).join(''); areaCode = null; }
+    if (/^YC/.test(areaCode || '')) { const k = areaCode.slice(1); const c2 = (A.constituencies.find(c => 'C' + c[0] === k) || [])[2]; $('#rCty').value = c2; $('#rCon').innerHTML = '<option value="">Choose constituency</option>' + A.constituencies.filter(c => c[2] === c2).sort(byName).map(([c, n]) => o('C' + c, n, 'C' + c === k)).join(''); $('#rWrd').innerHTML = '<option value="">Choose ward</option>' + A.wards.filter(w => 'C' + w[2] === k).sort(byName).map(([c, n]) => o('W' + c, n)).join(''); areaCode = null; }
+    if (!areaCode) { $('#raceBox').innerHTML = `<p class="dim" style="margin-top:12px">Choose the ${L === 'county' ? 'county' : L === 'constituency' ? 'constituency' : 'ward'} to open its race.</p>`; return; }
+    $('#raceBox').innerHTML = '<p class="dim">Loading…</p>';
     const r = await call('kiti_admin_race', { p_seat: seat, p_area: areaCode });
     const list = r.aspirants;
     const active = list.filter(a => a.approval === 'approved' && !a.eliminated_in_round).length;
@@ -224,11 +245,13 @@ const views = {
           <button class="btn sm" data-edit>Edit</button>
           ${a.approval === 'approved' ? '<button class="btn sm hot" data-act="withdraw">Withdraw</button>' : '<button class="btn sm lime" data-act="approve">Restore</button>'}
           ${a.ballots ? '' : '<button class="btn sm ghost" data-act="delete">Delete</button>'}</span></li>`).join('') || '<li class="dim">No aspirants yet.</li>'}</ul>
-      <form id="addA" class="actions" style="flex-wrap:wrap;margin-top:12px">
-        <input class="field sm" name="name" placeholder="Name" required maxlength="70">
-        <select class="field sm" name="party">${partyOpts('')}</select>
-        <input class="field sm" name="leader" placeholder="Leader page (optional, for photo)">
-        <button class="btn sm lime" ${active >= 12 ? 'disabled' : ''}>${icon('plus', 'sm')}Add aspirant</button></form></div></div>`;
+      <h3 style="margin-top:16px">Add a contestant</h3>
+      <form id="addA" class="add-grid">
+        <label class="wide">Existing leader (optional: fills in name, party and photo)<input class="field sm" name="pick" list="ldrPicks" placeholder="Start typing a name"><datalist id="ldrPicks">${leaders.map(l => `<option value="${esc(l.label)}">`).join('')}</datalist></label>
+        <label>Name <input class="field sm" name="name" placeholder="Full name" required maxlength="70"></label>
+        <label>Party <select class="field sm" name="party">${partyOpts('')}</select></label>
+        <input type="hidden" name="leader">
+        <button class="btn sm lime" ${active >= 12 ? 'disabled' : ''}>${icon('plus', 'sm')}Add to this race</button>${active >= 12 ? '<p class="small dim">This race is full (12 active). Withdraw someone first.</p>' : ''}</form></div></div>`;
     // drag and drop
     const ul = $('#dnd'); let dragged = null;
     const saveOrder = async () => { const ids = $$('#dnd [data-id]').map(li => li.dataset.id); try { await call('kiti_admin_reorder_aspirants', { p_ids: ids }); toast('Order saved.'); } catch (e) { toast(e.message); } };
@@ -256,21 +279,26 @@ const views = {
         toast(res.error || (res.skipped?.length ? res.skipped[0].reason : 'Done.')); views.races(seat, areaCode);
       });
     });
+    $('#addA').pick.oninput = e => { const l = leaders.find(x => x.label === e.target.value); const f = $('#addA'); if (!l) { f.leader.value = ''; return; }
+      f.name.value = l.name; f.leader.value = l.slug; if (l.cert && [...f.party.options].some(op => op.value === l.cert)) f.party.value = l.cert; };
     $('#addA').onsubmit = async e => {
       e.preventDefault(); const f = new FormData(e.target);
-      try { await call('kiti_admin_list_aspirant', { p_seat: seat, p_area: areaCode, p_name: f.get('name'), p_party_certificate: f.get('party') || null, p_leader_slug: f.get('leader').trim() || null, p_bio: null }); toast('Added. Voting opens for them within 2 minutes.'); views.races(seat, areaCode); }
+      if (list.some(x => x.approval === 'approved' && x.name.toLowerCase() === String(f.get('name')).trim().toLowerCase())) { toast('That person is already in this race.'); return; }
+      try { await call('kiti_admin_list_aspirant', { p_seat: seat, p_area: areaCode, p_name: f.get('name'), p_party_certificate: f.get('party') || null, p_leader_slug: f.get('leader') || null, p_bio: null }); toast(`${f.get('name')} added to the race.`); views.races(seat, areaCode); }
       catch (err) { toast(err.message); }
     };
   },
 
   async aspirants(status = 'approved') {
     const list = await call('kiti_admin_aspirants', { p_status: status === 'all' ? null : status });
-    body().innerHTML = `<h2>Aspirants</h2><div class="tabs">${[['approved', 'active'], ['pending', 'pending'], ['rejected', 'withdrawn'], ['all', 'all']].map(([s, l]) => `<button class="chip" data-s="${s}" aria-pressed="${s === status}">${l}</button>`).join('')}</div><div id="bt"></div>`;
+    body().innerHTML = `<div class="head-row"><h2>Aspirants</h2><button class="btn sm lime" id="goAdd" type="button">${icon('plus', 'sm')}Add contestant</button></div><div class="tabs">${[['approved', 'active'], ['pending', 'pending'], ['rejected', 'withdrawn'], ['all', 'all']].map(([s, l]) => `<button class="chip" data-s="${s}" aria-pressed="${s === status}">${l}</button>`).join('')}</div><div id="bt"></div>`;
     $$('[data-s]', body()).forEach(b => b.onclick = () => guard(() => views.aspirants(b.dataset.s)));
+    $('#goAdd').onclick = () => $('.admin-nav [data-tab="races"]').click();
     bulkTable($('#bt'), {
       rows: list, id: a => a.id, search: a => `${a.name} ${a.party} ${a.contest.seat} ${a.contest.area}`,
+      onRender: el => el.querySelectorAll('[data-race]').forEach(b => b.onclick = () => { const [st, ac] = b.dataset.race.split('|'); $$('.admin-nav [data-tab]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.tab === 'races'))); guard(() => views.races(st, ac)); }),
       head: ['Aspirant', 'Race', 'Status', 'Votes'],
-      cells: a => [`<b>${esc(a.name)}</b><br><small class="dim">${esc(a.party)} · ${esc(VLABEL[a.verification] || a.verification)}</small>`, `${esc(a.contest.seat)} · ${esc(a.contest.area || a.contest.area_code)}`, esc(ALABEL[a.approval] || a.approval) + (a.eliminated_in_round ? ` · out R${a.eliminated_in_round}` : ''), fmt(a.ballots)],
+      cells: a => [`<b>${esc(a.name)}</b><br><small class="dim">${esc(a.party)} · ${esc(VLABEL[a.verification] || a.verification)}</small>`, `<button class="link" data-race="${esc(a.contest.seat)}|${esc(a.contest.area_code)}">${esc(SEATNAME[a.contest.seat] || a.contest.seat)} · ${esc(a.contest.area || a.contest.area_code)}</button>`, esc(ALABEL[a.approval] || a.approval) + (a.eliminated_in_round ? ` · out R${a.eliminated_in_round}` : ''), fmt(a.ballots)],
       filters: [{ label: 'Seat', get: a => a.contest.seat, options: seatOpts }, { label: 'Party', get: a => a.party }, { label: 'Listing', get: a => a.verification, options: Object.entries(VLABEL) },
         { label: 'Votes', get: a => (a.ballots ? 'yes' : 'no'), options: [['yes', 'has votes'], ['no', 'no votes']] }, { label: 'Area', get: a => a.contest.area || a.contest.area_code }],
       csv: { name: 'aspirants', cols: [['Name', a => a.name], ['Party', a => a.party], ['Seat', a => SEATNAME[a.contest.seat]], ['Area', a => a.contest.area || a.contest.area_code], ['Area code', a => a.contest.area_code], ['Listing', a => VLABEL[a.verification] || a.verification], ['Status', a => ALABEL[a.approval] || a.approval], ['Votes', a => a.ballots]] },
@@ -291,11 +319,11 @@ const views = {
       <div class="tabs">${['new', 'contacted', 'converted', 'rejected', 'all'].map(s => `<button class="chip" data-s="${s}" aria-pressed="${s === status}">${s} ${s === 'all' ? all.length : all.filter(n => n.status === s).length}</button>`).join('')}</div><div id="bt"></div>`;
     $$('[data-s]', body()).forEach(b => b.onclick = () => guard(() => views.nominations(b.dataset.s)));
     bulkTable($('#bt'), {
-      rows: list, id: n => n.id, search: n => `${n.nominee_name} ${n.nominator_name} ${n.nominator_email} ${n.area || ''}`,
+      rows: list, id: n => n.id, search: n => `${n.nominee_name} ${n.nominator_name} ${n.nominator_email || ''} ${n.area || ''}`,
       head: ['Nominee', 'Race', 'Nominated by', 'Received', ''],
       cells: n => [`<b>${esc(n.nominee_name)}</b>${n.party ? `<br><small>${esc(n.party)}</small>` : ''}${n.reason ? `<br><small class="dim">${esc(n.reason)}</small>` : ''}${n.nominee_contact ? `<br><small>${esc(n.nominee_contact)}</small>` : ''}`,
         `${esc(seatName[n.seat] || n.seat)} · ${esc(n.area || n.area_code || 'Kenya')}`,
-        `${esc(n.nominator_name)}<br><small><a href="mailto:${esc(n.nominator_email)}">${esc(n.nominator_email)}</a>${n.nominator_phone ? ' · ' + esc(n.nominator_phone) : ''}</small>`,
+        `${esc(n.nominator_name)}${n.nominator_email ? `<br><small><a href="mailto:${esc(n.nominator_email)}">${esc(n.nominator_email)}</a></small>` : ''}${n.nominator_phone ? `<br><small>${esc(n.nominator_phone)}</small>` : ''}`,
         `<small>${esc(new Date(n.created_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' }))}</small><br><small class="dim">${esc(n.status)}</small>`,
         n.status === 'converted' ? '' : `<button class="btn sm lime" data-conv="${n.id}">Add to race</button>`],
       filters: [{ label: 'Seat', get: n => n.seat, options: seatOpts }, { label: 'Area', get: n => n.area || n.area_code || 'Kenya' }],

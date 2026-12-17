@@ -59,7 +59,8 @@ export const pages = [
     html: `<p>This policy explains how KITI.CO.KE ("KITI", "we") processes personal data in line with the Data Protection Act (Cap. 411C, formerly No. 24 of 2019) and guidance from the Office of the Data Protection Commissioner (ODPC).</p>
 <h2>What we collect</h2>
 <ul><li><b>Browsing:</b> no account is needed. To count visits and people online, your browser sends a random browser identifier. We store only salted hashes; several tabs in one browser count as one person online. We do not store IP addresses or device fingerprints in our database for statistics.</li>
-<li><b>Accounts:</b> email address (and phone number if you use phone sign-in), sign-in times and your acceptance of the rules.</li>
+<li><b>Staff accounts:</b> email address and sign-in times for KITI staff who use the admin area. Visitors do not need an account.</li>
+<li><b>Nominations:</b> the name of the person you nominate, the seat, any party, reason or contact for them you choose to give, and your name. We do not ask for your email or phone number.</li>
 <li><b>Ballots:</b> which aspirant you voted in or out, in which round, and when. A ballot reveals a political opinion, which is sensitive personal data. We store it only to run the round, prevent duplicates and count results.</li>
 <li><b>Voting:</b> no account is needed. To keep voting to Kenya and to one vote per connection, we read the country and network (IP) address your connection reports. We store only a salted one-way hash of the address, tied to that round, never the address itself. If you choose a county when voting for President, that county is stored with the vote.</li>
 <li><b>Aspirant profiles:</b> the information aspirants choose to publish.</li>

@@ -578,3 +578,12 @@ button.stat-tile:not([disabled]):hover { border-color: var(--acc); }
 .tag.in { border-color: var(--acc); color: var(--acc); } .tag.out { border-color: var(--hot); color: var(--hot); }
 .code-wrap code { white-space: pre-wrap; word-break: break-word; }
 .admin-side-foot .link { justify-self: start; }
+.race-pick { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 14px; }
+.race-pick label { display: grid; gap: 4px; font-size: 13px; }
+.race-pick label[hidden] { display: none; }
+.race-pick select { min-width: 200px; }
+.add-grid { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
+.add-grid label { display: grid; gap: 4px; font-size: 13px; }
+.add-grid .wide { grid-column: 1 / -1; }
+@media (max-width: 700px) { .add-grid { grid-template-columns: 1fr; } }
+.head-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }

@@ -290,9 +290,7 @@ export async function openNominate({ seat = 'governor', area = null } = {}) {
       <label>Aspirant's phone or email, if you have it (optional) <input name="nominee_contact" maxlength="200"></label>
       <hr style="border:0;border-top:var(--b) solid var(--line);width:100%">
       <label>Your name <input name="nominator_name" required minlength="2" maxlength="100" autocomplete="name"></label>
-      <label>Your email <input name="nominator_email" type="email" required maxlength="200" autocomplete="email"></label>
-      <label>Your phone (optional) <input name="nominator_phone" type="tel" maxlength="30" autocomplete="tel"></label>
-      <label class="check"><input type="checkbox" required> The information is accurate to my knowledge, and I agree that KITI may contact me and the person I nominate about this nomination (<a href="/privacy/" target="_blank">privacy policy</a>).</label>
+      <label class="check"><input type="checkbox" required> The information is accurate to my knowledge, and I agree that KITI may contact the person I nominate about this nomination (<a href="/privacy/" target="_blank">privacy policy</a>).</label>
       <div class="row"><button type="button" class="btn ghost" data-close>${esc(t('cancel'))}</button><button class="btn lime">Send nomination</button></div>
     </form>`, {
     onOpen(d) {
@@ -313,11 +311,11 @@ export async function openNominate({ seat = 'governor', area = null } = {}) {
         const lvl = SEATS_L.find(x => x[0] === f.get('seat'))[2];
         const area_code = lvl === 'country' ? 'KE' : lvl === 'county' ? f.get('county') : lvl === 'constituency' ? f.get('constituency') : f.get('ward');
         const payload = { nominee_name: f.get('nominee_name'), seat: f.get('seat'), area_code, party: f.get('party'), reason: f.get('reason'),
-          nominee_contact: f.get('nominee_contact'), nominator_name: f.get('nominator_name'), nominator_email: f.get('nominator_email'), nominator_phone: f.get('nominator_phone') };
+          nominee_contact: f.get('nominee_contact'), nominator_name: f.get('nominator_name') };
         try {
           const r = await rpc('kiti_submit_nomination', { p: payload, p_session: sessionId() });
           fetch(`${CONFIG.SUPABASE_URL}/functions/v1/notify-nomination`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CONFIG.SUPABASE_KEY }, body: JSON.stringify({ id: r.id }), keepalive: true }).catch(() => {});
-          d.querySelector('.sheet').innerHTML = `<h3>Thank you</h3><p>Your nomination of <b>${esc(payload.nominee_name)}</b> was received. Our team will review it and may contact you at ${esc(payload.nominator_email)}.</p><div class="row"><button class="btn lime" data-close>${esc(t('close'))}</button></div>`;
+          d.querySelector('.sheet').innerHTML = `<h3>Thank you</h3><p>Your nomination of <b>${esc(payload.nominee_name)}</b> was received. Our team will review it.</p><div class="row"><button class="btn lime" data-close>${esc(t('close'))}</button></div>`;
           d.querySelector('[data-close]').addEventListener('click', () => d.close());
         } catch (err) { toast(err.message); btn.disabled = false; }
       });
