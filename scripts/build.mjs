@@ -106,12 +106,9 @@ ${body}
 <footer class="foot">
   <div class="wrap">
     <nav aria-label="Footer">
-      <a href="/about/">About</a><a href="/methodology/">Voting methodology</a><a href="/leaders/">Leaders</a><a href="/parties/">Parties</a><a href="/results/">Results</a>
-      <a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/cookies/">Cookies</a><a href="/guidelines/">Community guidelines</a><a href="/corrections/">Corrections</a><a href="/contact/">Contact</a><a href="/account/">Account</a>
       <button class="link" id="supportBtnFoot" type="button" onclick="document.getElementById('supportBtn').click()">Support us</button>
+      <a href="/contact/">Contact us</a>
     </nav>
-    <p><b>Unofficial.</b> KITI.CO.KE is an independent civic participation platform. It is not affiliated with the Independent Electoral and Boundaries Commission (IEBC), any political party or any government body. It does not conduct elections. Its rounds are self-selected online activities, not scientific opinion polls, and not election results.</p>
-    <p><a href="/about/#credits">Data sources and credits</a></p>
     <p>© ${new Date().getFullYear()} KITI.CO.KE · <i>Kiti ni ya nani? Every seat matters.</i></p>
   </div>
 </footer>
@@ -138,7 +135,6 @@ function homePage() {
   <h1 id="heroTitle">Kiti ni ya nani?</h1>
   <p class="sub"><mark data-i18n="heroSub">Every seat matters.</mark></p>
   <p class="facts" data-i18n="facts">47 counties. 6 elective positions. Your voice.</p>
-  <p class="notice">${icon('info', 'sm')}<span data-i18n="disclaimer">KITI.CO.KE is independent and unofficial. It is not affiliated with the IEBC, does not run elections, and its rounds are not opinion polls or election results.</span></p>
 </section>
 <nav class="seats" id="seats" aria-label="Choose an elective seat"></nav>
 <section class="stage">
@@ -161,7 +157,6 @@ function homePage() {
     <div class="livebarwrap"><label class="small" for="mapSeat">Live map</label>
       <select id="mapSeat" class="field sm"><option value="president">President, by county</option><option value="governor">Governor</option><option value="senator">Senator</option><option value="woman_rep">Woman Representative</option></select>
       <div class="legend" id="liveLegend" aria-live="polite"></div></div>
-    <div class="card-f">Areas are shaded in the party colour of whoever leads on Vote in; darker means a bigger share. Inside a county the map shows MP races. Boundaries follow IEBC counties, constituencies and wards.</div>
   </article>
   <article class="card contest" aria-live="polite" aria-labelledby="contestTitle">
     <div class="card-b" style="border-bottom:var(--b) solid var(--line)">
@@ -187,22 +182,14 @@ function homePage() {
 <section class="res" aria-label="Published results for the selected contest">
   <article class="card res-in"><div class="card-b">
     <div class="res-h"><span class="res-ico" aria-hidden="true">${icon('arrow-up', 'lg')}</span><h2 data-i18n="votedIn">voted in</h2><span class="count" id="inCount">0</span></div>
-    <p class="small dim" id="inScope" style="margin:6px 0 10px">Select a contest</p><div id="inList"></div>
-    <p class="small dim" style="margin-top:10px">Published support totals only. Unofficial platform results, not election results.</p></div></article>
+    <p class="small dim" id="inScope" style="margin:6px 0 10px">Select a contest</p><div id="inList"></div></div></article>
   <article class="card res-out"><div class="card-b">
     <div class="res-h"><span class="res-ico" aria-hidden="true">${icon('arrow-down', 'lg')}</span><h2 data-i18n="votedOut">voted out</h2><span class="count" id="outCount">0</span></div>
-    <p class="small dim" id="outScope" style="margin:6px 0 10px">Select a contest</p><div id="outList"></div>
-    <p class="small dim" style="margin-top:10px">Eliminated from a KITI round only. This never affects eligibility in a real election. Profiles stay available.</p></div></article>
+    <p class="small dim" id="outScope" style="margin:6px 0 10px">Select a contest</p><div id="outList"></div></div></article>
 </section>
-<section class="duo">
+<section class="solo">
   <article class="card"><div class="card-b"><h2 style="font-size:24px;margin-bottom:10px" data-i18n="history">Round history</h2><div id="history"></div></div></article>
-  <article class="card how"><div class="card-b">
-    <h2 style="font-size:24px;margin-bottom:10px" data-i18n="how">How it works</h2>
-    <ol><li><span>01</span><span>Pick a seat and an area on the map.</span></li><li><span>02</span><span>When a round is open, use <b>Vote in</b> or <b>Vote out</b> beside one contestant. One ballot per account per contest per round.</span></li><li><span>03</span><span>Ballots stay private. Totals are hidden until the round's results are published at the daily reveal.</span></li><li><span>04</span><span>Published rules decide eliminations, ties and minimum participation. <a href="/methodology/">Read the methodology</a>.</span></li></ol>
-    <div class="ad" style="margin-top:14px"><p class="label">advertisement</p>Reserved for clearly labelled, nonpolitical advertising. No advertiser or sponsor can affect contests or results.</div>
-  </div></article>
-</section>
-<p class="small dim">${icon('eye', 'sm')} <span data-i18n="statsDef">Online = open tabs active in the last 90 seconds. Visits = browsing sessions. Counted on our server without cookies for tracking or political data.</span></p>`;
+</section>`;
   const jsonld = [
     { '@context': 'https://schema.org', '@type': 'WebSite', name: 'KITI.CO.KE', url: SITE + '/', inLanguage: ['en', 'sw'], description: 'Independent, unofficial Kenyan political information and public participation platform.' },
     { '@context': 'https://schema.org', '@type': 'Organization', name: 'KITI.CO.KE', url: SITE + '/', logo: SITE + '/icon-512.png', slogan: 'Every seat matters.' }
@@ -382,7 +369,7 @@ ${preset.length === 2 ? `<p class="label">hypothetical match-up: ${esc(preset[0]
 function staticPages() {
   for (const p of LEGAL) {
     const items = [['/', 'Home'], [p.path, p.title]];
-    const body = `${crumbs(items)}<section class="page"><p class="label">${esc(p.label || 'kiti.co.ke')}</p><h1>${esc(p.title)}</h1>${p.draft ? `<p class="notice">${icon('info', 'sm')}<span>Draft pending review by a Kenyan lawyer. Last updated ${esc(p.updated)}.</span></p>` : ''}<div class="prose">${p.html}</div></section>`;
+    const body = `${crumbs(items)}<section class="page"><p class="label">${esc(p.label || 'kiti.co.ke')}</p><h1>${esc(p.title)}</h1><div class="prose">${p.html}</div></section>`;
     add(p.path, layout({ title: p.title, description: p.description, pathname: p.path, body, noindex: !!p.noindex, script: p.script || '/assets/page.js', current: p.path }), p.priority ?? 0.3, !p.noindex);
   }
 }
