@@ -45,7 +45,7 @@ async function loadData() {
     const read = async f => JSON.parse(await fs.readFile(path.join(fixturesDir, f), 'utf8'));
     return { directory: await read('directory.json'), parties: await read('parties.json'), source: 'fixtures' };
   }
-  try { return { directory: await rpc('kiti_directory'), parties: await rpc('kiti_parties'), source: 'live' }; }
+  try { const [directory, parties] = await Promise.all([rpc('kiti_directory'), rpc('kiti_parties')]); return { directory, parties, source: 'live' }; }
   catch (e) { console.warn(`! Could not fetch live data (${e.message}). Building without data pages.`); return { directory: [], parties: { full: [], provisional: [] }, source: 'none' }; }
 }
 
@@ -82,6 +82,10 @@ ${noindex ? '<meta name="robots" content="noindex, nofollow">' : ''}
 <link rel="icon" type="image/png" href="/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
+<link rel="preconnect" href="${SB_URL}" crossorigin>
+${[script, ...['common', 'config', 'i18n', 'icons', ...(script === '/assets/app.js' ? ['map', 'feed'] : [])].map(n => '/assets/' + n + '.js')]
+  .map(src => `<link rel="modulepreload" href="${src}?v=${ASSET_V}">`).join('\n')}
+${script === '/assets/app.js' ? '<link rel="preload" href="/data/areas.json" as="fetch" crossorigin>\n<link rel="preload" href="/data/counties.topojson" as="fetch" crossorigin>' : ''}
 <link rel="preload" href="/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/kiti.css?v=${ASSET_V}">
 <script>try{var t=localStorage.getItem('kiti-theme');if(!t){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.dataset.theme=t}catch(e){}</script>
