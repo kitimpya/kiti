@@ -63,6 +63,7 @@ function layout({ title, description, pathname, body, jsonld = [], noindex = fal
 <html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
+<meta name="google-site-verification" content="g7VTs6zxu0ZqweQfjeBftTwfQ4_cNWy8Jc2ohcg42Q8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(fullTitle)}</title>
 <meta name="description" content="${esc(description)}">
