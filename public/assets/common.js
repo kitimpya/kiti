@@ -145,17 +145,21 @@ export function initStats() {
 export const sessionId = () => store.sget('kiti-session');
 
 // ---------------------------------------------------------------- shared sheets
-export function openSupport() {
+export async function openSupport() {
+  const sp = (await settings()).support;
+  const payUrl = sp?.enabled ? safeUrl(sp.paystack_url || '') : '';
+  const pay = payUrl ? `<p><a class="btn lime" href="${esc(payUrl)}" target="_blank" rel="noopener">${icon('hand-heart', 'sm')}${esc(sp.label || 'Donate with Paystack')} ↗</a></p>
+    <p class="small dim">Card, M-Pesa and bank payments are handled securely by Paystack. KITI never sees your card details.</p>` : '';
   const m = CONFIG.MPESA;
   const mpesa = m && m.number
     ? `<p><b>M-Pesa ${m.type === 'paybill' ? 'Paybill' : 'Till'}:</b> ${esc(m.number)}${m.account ? ` · Account: ${esc(m.account)}` : ''}${m.name ? ` · ${esc(m.name)}` : ''}</p>`
-    : `<p class="dim small">M-Pesa donation details will appear here once the account has been verified.</p>`;
+    : (payUrl ? '' : `<p class="dim small">Donations will open here soon.</p>`);
   sheet(`
     <p class="label">${icon('hand-heart', 'sm')} keep kiti free</p>
     <h3>${esc(t('support'))}</h3>
     <p>KITI.CO.KE is free to use. There are no subscriptions, paid votes, paid rankings or paid verification, and there never will be.</p>
     <p>Voluntary donations and clearly labelled, nonpolitical sponsorships help pay for hosting. Money never affects how contests, aspirants or results are treated.</p>
-    ${mpesa}
+    ${pay}${mpesa}
     <p class="small dim">Sponsorship enquiries: use <a href="/contact/">the contact form</a>.</p>
     <div class="row"><button class="btn" data-close>${esc(t('close'))}</button></div>`);
 }

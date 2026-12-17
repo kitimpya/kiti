@@ -355,6 +355,12 @@ const views = {
         <label>Line under it <input class="field" name="subtitle" maxlength="80" value="${esc(s.home_text?.subtitle || 'Every seat matters.')}"></label>
         <label>Small line <input class="field" name="facts" maxlength="120" value="${esc(s.home_text?.facts || '')}"></label>
         <button class="btn lime">Save home text</button></form>
+      <h2 style="margin-top:24px">Donations (Support us)</h2>
+      <form id="dnf" style="display:grid;gap:10px;max-width:620px;margin-top:8px">
+        <label class="check"><input type="checkbox" name="enabled" ${s.support?.enabled ? 'checked' : ''}> Show the Paystack donate button in "Support us"</label>
+        <label>Paystack payment page <input class="field" name="paystack_url" type="url" value="${esc(s.support?.paystack_url || 'https://paystack.shop/pay/kiti')}"></label>
+        <label>Button text <input class="field" name="label" maxlength="40" value="${esc(s.support?.label || 'Donate with Paystack')}"></label>
+        <button class="btn lime">Save donations</button></form>
       <h2 style="margin-top:24px">Top bar</h2>
       <p class="small dim">A strip across the top of every page. Leave it off to hide it.</p>
       <form id="tbf" style="display:grid;gap:10px;max-width:620px;margin-top:8px">
@@ -374,6 +380,10 @@ const views = {
         <label>Link when clicked (https://…) <input class="field" name="link" type="url" value="${esc(s.sponsor?.link || '')}"></label>
         <label>Sponsor name (for screen readers) <input class="field" name="alt" maxlength="80" value="${esc(s.sponsor?.alt || 'Sponsor')}"></label>
         <button class="btn lime">Save sponsor banner</button></form>`;
+    $('#dnf').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target);
+      const v = { enabled: f.has('enabled'), paystack_url: f.get('paystack_url').trim(), label: f.get('label').trim() || 'Donate with Paystack' };
+      if (v.enabled && !/^https:\/\//.test(v.paystack_url)) { toast('Use a https:// Paystack link.'); return; }
+      try { await call('kiti_admin_set_setting', { p_key: 'support', p_value: v }); toast(v.enabled ? 'Donate button is live.' : 'Donate button hidden.'); } catch (err) { toast(err.message); } };
     $('#htf').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target);
       try { await call('kiti_admin_set_setting', { p_key: 'home_text', p_value: { title: f.get('title').trim(), subtitle: f.get('subtitle').trim(), facts: f.get('facts').trim() } }); toast('Home text saved.'); } catch (err) { toast(err.message); } };
     $('#tbf').onsubmit = async e => {
