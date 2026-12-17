@@ -685,3 +685,13 @@ html:not(.home-ready) #basicHome ~ #seats,
   .bar .pill .blink { margin:0; }
   .bar .pill > .hide-s:not(.dim) { grid-column:2; }
 }
+
+.map-column { min-width: 0; }
+.map-column #liveList .feed { display: block; }
+.map-column .feed-item { grid-template-columns: minmax(0, 1fr) auto; padding: 11px 0; overflow-wrap: anywhere; }
+.map-column .feed-item time { text-align: right; }
+@media (max-width: 1020px) {
+  .map-column { display: contents; }
+  .map-column .live-card { order: 1; margin-top: 0; }
+}
+.map-column .vtag { white-space: normal; font-size: inherit; }
