@@ -18,7 +18,6 @@ const pick = k => (cfgText.match(new RegExp(`${k}:\\s*'([^']*)'`)) || [])[1];
 const SITE = process.env.SITE_URL || pick('SITE_URL');
 const SB_URL = process.env.SUPABASE_URL || pick('SUPABASE_URL');
 const SB_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || pick('SUPABASE_KEY');
-const BUILD_DATE = new Date().toISOString().slice(0, 10);
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const slug = s => String(s).toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -451,7 +450,28 @@ async function main() {
     await fs.writeFile(file, p.html);
   }
   const urls = pagesOut.filter(p => p.index && p.priority > 0);
-  await fs.writeFile(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${SITE}${u.pathname}</loc><lastmod>${BUILD_DATE}</lastmod><priority>${u.priority.toFixed(1)}</priority></url>`).join('\n')}\n</urlset>\n`);
+  // Only list generated pages. Build time is not a content modification date.
+  const xml = (root, entries) => [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    `<${root} xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
+    ...entries,
+    `</${root}>`, ''
+  ].join('\n');
+  const sections = new Map(['static', 'counties', 'constituencies', 'wards', 'leaders', 'parties', 'contests']
+    .map(name => [name, new Set()]));
+  for (const { pathname } of urls) {
+    const section = pathname.split('/')[1];
+    (sections.get(section) ?? sections.get('static')).add(pathname);
+  }
+  const index = [];
+  for (const [name, paths] of sections) {
+    if (!paths.size) continue;
+    const file = `sitemap-${name}.xml`;
+    const entries = [...paths].map(p => `  <url><loc>${esc(SITE + p)}</loc></url>`);
+    await fs.writeFile(path.join(OUT, file), xml('urlset', entries));
+    index.push(`  <sitemap>\n    <loc>${esc(SITE)}/${file}</loc>\n  </sitemap>`);
+  }
+  await fs.writeFile(path.join(OUT, 'sitemap.xml'), xml('sitemapindex', index));
   await fs.writeFile(path.join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /account/\n\nSitemap: ${SITE}/sitemap.xml\n`);
   await fs.writeFile(path.join(OUT, 'site.webmanifest'), JSON.stringify({ name: 'KITI.CO.KE', short_name: 'KITI', start_url: '/', display: 'standalone', background_color: '#f3eee3', theme_color: '#f3eee3', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }] }));
   const csp = [`default-src 'self'`, `script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data: https:`, `font-src 'self'`, `connect-src 'self' ${SB_URL} ${SB_URL.replace('https', 'wss')} https://cdn.jsdelivr.net`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`].join('; ');
