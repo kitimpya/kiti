@@ -162,7 +162,7 @@ function initSearch() {
 }
 
 // ---------------------------------------------------------------- contest panel
-const MAX_ASPIRANTS = 5;
+const MAX_ASPIRANTS = 12; const MIN_SLOTS = 5;
 const OFFICE_FOR_SEAT = { president: 'president', governor: 'governor', senator: 'senator', woman_rep: 'woman_rep', mp: 'mp', mca: 'mca' };
 function personRow(p, { contestant = false, voting = null } = {}) {
   const logo = p.party_logo ? `<img class="plogo" src="${esc(p.party_logo)}" alt="" width="20" height="20" loading="lazy">` : '';
@@ -190,12 +190,14 @@ function personRow(p, { contestant = false, voting = null } = {}) {
     <div class="who">${link}<small>${logo}${esc(p.party || 'Party not recorded')}${badges}</small>${bar}</div>${votes}</li>`;
 }
 
-function nextReveal(hhmm) {
-  const [h, m] = String(hhmm || '20:00').split(':').map(Number);
-  const now = Date.now(); const nairobi = new Date(now + 3 * 3600e3);
-  let target = Date.UTC(nairobi.getUTCFullYear(), nairobi.getUTCMonth(), nairobi.getUTCDate(), h, m) - 3 * 3600e3;
-  if (target <= now) target += 86400e3;
-  return target;
+function nextReveal(spec) {
+  // spec: "20:00" or "07:00, 13:00, 20:00" (Africa/Nairobi, UTC+3)
+  const now = Date.now(); const n = new Date(now + 3 * 3600e3); let best = Infinity;
+  for (const t of String(spec || '20:00').split(',')) {
+    const [h, m] = t.trim().split(':').map(Number); if (Number.isNaN(h)) continue;
+    for (const d of [0, 1]) { const x = Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate() + d, h, m || 0) - 3 * 3600e3; if (x > now && x < best) best = x; }
+  }
+  return best === Infinity ? now + 86400e3 : best;
 }
 function startClock(target, label) {
   clearInterval(clockTimer);
@@ -252,8 +254,8 @@ async function renderContest() {
   if (token !== renderToken) return;
   const live = contest?.live || null;
   if (live) entries.sort((x, y) => ((live.rows.find(r => r.aspirant_id === y.id) || {}).in || 0) - ((live.rows.find(r => r.aspirant_id === x.id) || {}).in || 0));
-  const open = Math.max(0, MAX_ASPIRANTS - entries.length);
-  html += `<p class="sect-title">${esc(t('contestants'))} · ${entries.length}/${MAX_ASPIRANTS}${live ? ` <span class="livetag"><i></i>${esc(t('liveResults'))} · ${fmt(live.total)} ${esc(t('votes'))}</span>` : ''}</p><ul class="people">`
+  const open = entries.length >= MAX_ASPIRANTS ? 0 : Math.max(1, MIN_SLOTS - entries.length);
+  html += `<p class="sect-title">${esc(t('contestants'))} · ${entries.length}${live ? ` <span class="livetag"><i></i>${esc(t('liveResults'))} · ${fmt(live.total)} ${esc(t('votes'))}</span>` : ''}</p><ul class="people">`
     + entries.map(p => personRow(p, { contestant: true, voting: { enabled: votingEnabled && round?.is_open, mine, live } })).join('')
     + Array.from({ length: open }, (_, i) => `<li class="person slot"><div class="avatar slot-av" aria-hidden="true">${icon('plus', 'sm')}</div>
         <div class="who"><strong>${esc(t('openSlot'))} ${entries.length + i + 1}</strong><small>${esc(t('openSlotBody'))}</small></div>
@@ -269,7 +271,7 @@ async function renderContest() {
   $$('#contestBody [data-nominate]').forEach(b => b.addEventListener('click', () => openNominate({ seat, area })));
 
   if (round?.is_open) startClock(new Date(round.closes_at).getTime(), t('closesIn'));
-  else startClock(nextReveal(cfg.daily_reveal_time), `${t('nextReveal')} · ${cfg.daily_reveal_time || '20:00'} EAT`);
+  else startClock(nextReveal(cfg.daily_reveal_time), `${t('nextReveal')} · EAT`);
   renderResults(contest);
 }
 

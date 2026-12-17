@@ -146,7 +146,7 @@ const views = {
     const opts = areaOpts(seat); if (!opts.some(o => o[0] === areaCode)) areaCode = opts[0][0];
     const partyOpts = sel => `<option value="">Independent</option>${parties.full.map(p => `<option value="${esc(p.certificate)}" ${p.certificate === sel ? 'selected' : ''}>${esc(p.abbreviation)} · ${esc(p.name)}</option>`).join('')}`;
     body().innerHTML = `<h2>Races</h2>
-      <p class="small dim">Pick a race. Drag aspirants (or use the arrows) to set their order on the site; votes still decide who leads. Up to 5 active aspirants per race.</p>
+      <p class="small dim">Pick a race. Drag aspirants (or use the arrows) to set their order on the site; votes still decide who leads. Up to 12 active aspirants per race.</p>
       <div class="actions" style="margin:10px 0;flex-wrap:wrap">
         <select class="field sm" id="rSeat">${SEATS.map(s => `<option ${s === seat ? 'selected' : ''}>${s}</option>`).join('')}</select>
         <input class="field sm" id="rArea" list="rAreas" value="${esc((opts.find(o => o[0] === areaCode) || [])[1] || '')}" style="min-width:240px"><datalist id="rAreas">${opts.map(([, n]) => `<option value="${esc(n)}">`).join('')}</datalist>
@@ -158,7 +158,7 @@ const views = {
     const list = r.aspirants;
     const active = list.filter(a => a.approval === 'approved' && !a.eliminated_in_round).length;
     $('#raceBox').innerHTML = `<div class="card"><div class="card-b">
-      <p class="small">${r.contest ? `Race ${esc(r.contest.status)}${r.round ? ` · round ${r.round.number} ${esc(r.round.status)}` : ''}` : 'No race yet: adding an aspirant opens one.'} · <b>${active}/5</b> active</p>
+      <p class="small">${r.contest ? `Race ${esc(r.contest.status)}${r.round ? ` · round ${r.round.number} ${esc(r.round.status)}` : ''}` : 'No race yet: adding an aspirant opens one.'} · <b>${active}/12</b> active</p>
       <ul class="dnd" id="dnd">${list.map(a => `<li draggable="true" data-id="${a.id}" class="dnd-row ${a.approval !== 'approved' ? 'off' : ''}">
         <span class="grip" title="Drag to reorder" aria-hidden="true">⋮⋮</span>
         <span class="avatar sm ${a.photo ? '' : 'noimg'}">${a.photo ? `<img src="${esc(a.photo)}" alt="">` : PERSON_ICON}</span>
@@ -171,7 +171,7 @@ const views = {
         <input class="field sm" name="name" placeholder="Name" required maxlength="70">
         <select class="field sm" name="party">${partyOpts('')}</select>
         <input class="field sm" name="leader" placeholder="Leader page (optional, for photo)">
-        <button class="btn sm lime" ${active >= 5 ? 'disabled' : ''}>${icon('plus', 'sm')}Add aspirant</button></form></div></div>`;
+        <button class="btn sm lime" ${active >= 12 ? 'disabled' : ''}>${icon('plus', 'sm')}Add aspirant</button></form></div></div>`;
     // drag and drop
     const ul = $('#dnd'); let dragged = null;
     const saveOrder = async () => { const ids = $$('#dnd [data-id]').map(li => li.dataset.id); try { await call('kiti_admin_reorder_aspirants', { p_ids: ids }); toast('Order saved.'); } catch (e) { toast(e.message); } };
@@ -344,7 +344,7 @@ const views = {
       <form id="sf" style="display:grid;gap:12px;max-width:520px;margin-top:10px">
         <label class="check"><input type="checkbox" name="public_voting_enabled" ${s.public_voting_enabled ? 'checked' : ''}> Public voting enabled</label>
         <label class="check"><input type="checkbox" name="aspirant_registration_enabled" ${s.aspirant_registration_enabled ? 'checked' : ''}> Aspirant registration enabled</label>
-        <label>Daily reveal time (HH:MM, Africa/Nairobi)<input class="field" name="daily_reveal_time" value="${esc(s.daily_reveal_time)}" pattern="[0-2][0-9]:[0-5][0-9]"></label>
+        <label>Round closing times (24-hour, Africa/Nairobi, comma separated; e.g. 07:00, 13:00, 20:00)<input class="field" name="daily_reveal_time" value="${esc(s.daily_reveal_time)}"></label>
         <label class="check"><input type="checkbox" name="paused" ${s.results_publication_paused?.paused ? 'checked' : ''}> Pause results publication (legal blackout)</label>
         <label>Pause reason (shown publicly)<input class="field" name="reason" value="${esc(s.results_publication_paused?.reason || '')}"></label>
         <label>Season label<input class="field" name="season" value="${esc(s.season)}"></label>

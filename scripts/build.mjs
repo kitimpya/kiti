@@ -95,7 +95,7 @@ ${jsonld.map(j => `<script type="application/ld+json">${JSON.stringify(j).replac
   <nav class="nav" aria-label="Main">${nav.map(([h, l]) => `<a href="${h}"${current === h ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
   <div class="barright">
     <span class="pill" title="People online now and total visits, counted on our server"><i class="blink" aria-hidden="true"></i><span><b id="statOnline" class="tnum">–</b> <span data-i18n="online">online</span></span><span class="hide-s dim">·</span><span class="hide-s"><b id="statVisits" class="tnum">–</b> <span data-i18n="visits">visits</span></span></span>
-    <button class="btn sm sq ghost" id="langBtn" type="button" aria-label="Kiswahili"><span class="lang">SW</span></button>
+    <button class="btn sm sq ghost" id="langBtn" type="button" aria-label="Kiswahili" hidden><span class="lang">SW</span></button>
     <button class="btn sm sq ghost" id="themeBtn" type="button" aria-label="Switch light or dark mode">${icon('moon')}</button>
     <button class="btn sm ghost hide-s" id="supportBtn" type="button">${icon('hand-heart')}<span data-i18n="support">Support us</span></button>
     <button class="btn sm lime" id="joinBtn" type="button">${icon('user-plus')}<span class="hide-s" data-i18n="join">Nominate aspirant</span></button>

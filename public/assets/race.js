@@ -1,7 +1,7 @@
 // A self-contained race card: aspirants, live Vote in share, Vote in / Vote out, and open slots to nominate.
 import { $$, esc, fmt, rpc, cached, uncache, toast, icon, t, openNominate, PERSON_ICON } from './common.js';
 
-const MAX = 5;
+const MAX = 12, MIN_SLOTS = 5;
 const SEAT = { president: 'President', governor: 'Governor', senator: 'Senator', woman_rep: 'Woman Rep', mp: 'MP', mca: 'MCA' };
 const BADGE = { incumbent: 'incumbent', owner_listed: 'listed by KITI', verified: 'verified' };
 
@@ -29,7 +29,7 @@ export async function mountRace(el, { seat, area, county = null, title = null })
           <button class="btn sm vote out" data-v="out" data-id="${esc(p.id)}" data-n="${esc(p.name)}" ${!open || mine ? 'disabled' : ''} aria-pressed="${pressed('out')}">${icon('arrow-down')}${esc(t('voteOut'))}</button>
         </span></li>`;
     }).join('');
-    const slots = Array.from({ length: Math.max(0, MAX - entries.length) }, () => `<li class="race-row slot">
+    const slots = Array.from({ length: entries.length >= MAX ? 0 : Math.max(1, MIN_SLOTS - entries.length) }, () => `<li class="race-row slot">
         <span class="avatar slot-av">${icon('plus', 'sm')}</span><span class="who"><b>${esc(t('openSlot'))}</b></span>
         <span class="votes"><button class="btn sm" data-nom>${icon('user-plus', 'sm')}${esc(t('join'))}</button></span></li>`).join('');
     el.innerHTML = `<div class="card-h race-h"><h2>${esc(title || SEAT[seat])}</h2>${live ? `<span class="livetag"><i></i>${fmt(live.total)} ${esc(t('votes'))}</span>` : ''}</div>
