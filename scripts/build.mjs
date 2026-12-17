@@ -89,32 +89,38 @@ ${jsonld.map(j => `<script type="application/ld+json">${JSON.stringify(j).replac
 </head>
 <body>
 <a class="skip btn sm" href="#main">Skip to content</a>
+<div class="topstrip" id="topBar" hidden></div>
 <header class="bar">
   <a class="brand" href="/" aria-label="KITI.CO.KE home"><img src="/media/kiti-logo.svg" width="32" height="32" alt=""><span>kiti<b>.co.ke</b></span></a>
   <nav class="nav" aria-label="Main">${nav.map(([h, l]) => `<a href="${h}"${current === h ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
   <div class="barright">
     <span class="pill" title="People online now and total visits, counted on our server"><i class="blink" aria-hidden="true"></i><span><b id="statOnline" class="tnum">–</b> <span data-i18n="online">online</span></span><span class="hide-s dim">·</span><span class="hide-s"><b id="statVisits" class="tnum">–</b> <span data-i18n="visits">visits</span></span></span>
-    <button class="btn sm sq ghost" id="langBtn" type="button" aria-label="Kiswahili"><span class="lang">SW</span></button>
+    <button class="btn sm sq ghost" id="langBtn" type="button" aria-label="Kiswahili" hidden><span class="lang">SW</span></button>
     <button class="btn sm sq ghost" id="themeBtn" type="button" aria-label="Switch light or dark mode">${icon('moon')}</button>
     <button class="btn sm ghost hide-s" id="supportBtn" type="button">${icon('hand-heart')}<span data-i18n="support">Support us</span></button>
     <button class="btn sm lime" id="joinBtn" type="button">${icon('user-plus')}<span class="hide-s" data-i18n="join">Nominate aspirant</span></button>
   </div>
 </header>
 <main id="main" class="wrap">
+<aside class="sponsor-slot" id="sponsorSlot" aria-label="Sponsored" hidden></aside>
 ${body}
 </main>
 <footer class="foot">
   <div class="wrap">
     <nav aria-label="Footer">
-      <a href="/about/">About</a><a href="/methodology/">Voting methodology</a><a href="/leaders/">Leaders</a><a href="/parties/">Parties</a><a href="/results/">Results</a>
-      <a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/cookies/">Cookies</a><a href="/guidelines/">Community guidelines</a><a href="/corrections/">Corrections</a><a href="/contact/">Contact</a><a href="/account/">Account</a>
       <button class="link" id="supportBtnFoot" type="button" onclick="document.getElementById('supportBtn').click()">Support us</button>
+      <a href="/contact/">Contact us</a>
     </nav>
-    <p><b>Unofficial.</b> KITI.CO.KE is an independent civic participation platform. It is not affiliated with the Independent Electoral and Boundaries Commission (IEBC), any political party or any government body. It does not conduct elections. Its rounds are self-selected online activities, not scientific opinion polls, and not election results.</p>
-    <p><a href="/about/#credits">Data sources and credits</a></p>
     <p>© ${new Date().getFullYear()} KITI.CO.KE · <i>Kiti ni ya nani? Every seat matters.</i></p>
   </div>
 </footer>
+<nav class="tabbar" aria-label="Menu">
+  <a href="/"${current === '' && pathname === '/' ? ' aria-current="page"' : ''}>${icon('home')}<span data-i18n="tabVote">Vote</span></a>
+  <a href="/results/"${pathname === '/results/' ? ' aria-current="page"' : ''}>${icon('trophy')}<span data-i18n="tabResults">Results</span></a>
+  <button type="button" class="tab-cta" id="tabNominate">${icon('user-plus')}<span data-i18n="tabNominate">Nominate</span></button>
+  <a href="/leaders/"${pathname.startsWith('/leaders/') ? ' aria-current="page"' : ''}>${icon('users')}<span data-i18n="tabLeaders">Leaders</span></a>
+  <button type="button" id="tabMore">${icon('menu')}<span data-i18n="tabMore">Menu</span></button>
+</nav>
 <script type="module" src="${script}"></script>
 </body>
 </html>`;
@@ -122,7 +128,8 @@ ${body}
 const crumbs = items => `<nav class="breadcrumb" aria-label="Breadcrumb"><ol>${items.map(([h, l], i) => `<li>${i === items.length - 1 ? `<span aria-current="page">${esc(l)}</span>` : `<a href="${h}">${esc(l)}</a>`}</li>`).join('')}</ol></nav>`;
 const crumbLd = items => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map(([h, l], i) => ({ '@type': 'ListItem', position: i + 1, name: l, item: SITE + h })) });
 
-const avatar = (p, size = '') => p.photo ? `<span class="avatar photo ${size}" aria-hidden="true"><img src="${esc(p.photo)}" alt="" width="88" height="88" loading="lazy"></span>` : `<span class="avatar ${size}" aria-hidden="true">${esc(initials(p.name))}</span>`;
+const PERSON_ICON = '<svg class="ph-icon" viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="37" r="17"/><path d="M15 92c2-20 16-32 33-32s31 12 33 32z"/></svg>';
+const avatar = (p, size = '') => p.photo ? `<span class="avatar photo ${size}" aria-hidden="true"><img src="${esc(p.photo)}" alt="" width="88" height="88" loading="lazy"></span>` : `<span class="avatar noimg ${size}" aria-hidden="true">${PERSON_ICON}</span>`;
 function personCard(p) {
   return `<li><a href="/leaders/${esc(p.slug)}/">${avatar(p)}<span>${esc(p.name)}<small>${esc(OFFICE[p.office] || p.office)}${p.party ? ` · ${p.party_logo ? `<img class="plogo" src="${esc(p.party_logo)}" alt="" width="16" height="16" loading="lazy">` : ''}${esc(p.party)}` : ''}${p.under_review ? ' · under review' : ''}</small></span></a></li>`;
 }
@@ -136,9 +143,8 @@ function homePage() {
 <section class="hero" aria-labelledby="heroTitle">
   <p class="label">${icon('map', 'sm')} kenya · 2026–27 season</p>
   <h1 id="heroTitle">Kiti ni ya nani?</h1>
-  <p class="sub"><mark data-i18n="heroSub">Every seat matters.</mark></p>
-  <p class="facts" data-i18n="facts">47 counties. 6 elective positions. Your voice.</p>
-  <p class="notice">${icon('info', 'sm')}<span data-i18n="disclaimer">KITI.CO.KE is independent and unofficial. It is not affiliated with the IEBC, does not run elections, and its rounds are not opinion polls or election results.</span></p>
+  <p class="sub"><mark id="heroSub" data-i18n="heroSub">Every seat matters.</mark></p>
+  <p class="facts" id="heroFacts" data-i18n="facts">47 counties. 6 elective positions. Your voice.</p>
 </section>
 <nav class="seats" id="seats" aria-label="Choose an elective seat"></nav>
 <section class="stage">
@@ -158,7 +164,9 @@ function homePage() {
       <div class="maptip" id="mapTip" aria-live="polite">Tap a county</div>
       <div class="maploading" id="mapLoading">Loading…</div>
     </div>
-    <div class="card-f">Electoral boundaries follow IEBC counties, constituencies and wards. Sub-counties are administrative areas, not constituencies.</div>
+    <div class="livebarwrap"><label class="small" for="mapSeat">Live map</label>
+      <select id="mapSeat" class="field sm"><option value="president">President, by county</option><option value="governor">Governor</option><option value="senator">Senator</option><option value="woman_rep">Woman Representative</option></select>
+      <div class="legend" id="liveLegend" aria-live="polite"></div></div>
   </article>
   <article class="card contest" aria-live="polite" aria-labelledby="contestTitle">
     <div class="card-b" style="border-bottom:var(--b) solid var(--line)">
@@ -181,25 +189,16 @@ function homePage() {
     </div>
   </article>
 </section>
-<section class="res" aria-label="Published results for the selected contest">
-  <article class="card res-in"><div class="card-b">
-    <div class="res-h"><span class="res-ico" aria-hidden="true">${icon('arrow-up', 'lg')}</span><h2 data-i18n="votedIn">voted in</h2><span class="count" id="inCount">0</span></div>
-    <p class="small dim" id="inScope" style="margin:6px 0 10px">Select a contest</p><div id="inList"></div>
-    <p class="small dim" style="margin-top:10px">Published support totals only. Unofficial platform results, not election results.</p></div></article>
-  <article class="card res-out"><div class="card-b">
-    <div class="res-h"><span class="res-ico" aria-hidden="true">${icon('arrow-down', 'lg')}</span><h2 data-i18n="votedOut">voted out</h2><span class="count" id="outCount">0</span></div>
-    <p class="small dim" id="outScope" style="margin:6px 0 10px">Select a contest</p><div id="outList"></div>
-    <p class="small dim" style="margin-top:10px">Eliminated from a KITI round only. This never affects eligibility in a real election. Profiles stay available.</p></div></article>
+<section class="live-card card" aria-label="Live votes">
+  <div class="card-b">
+    <div class="live-h"><h2><span class="livetag"><i></i></span><span data-i18n="liveVotes">Live votes</span></h2>
+      <div class="live-tot"><span class="lt in" title="Vote in today">↑ <b id="inCount">0</b></span><span class="lt out" title="Vote out today">↓ <b id="outCount">0</b></span></div></div>
+    <p class="small dim" id="liveScope" style="margin:2px 0 8px">Across Kenya</p><div id="liveList"></div>
+  </div>
 </section>
-<section class="duo">
+<section class="solo">
   <article class="card"><div class="card-b"><h2 style="font-size:24px;margin-bottom:10px" data-i18n="history">Round history</h2><div id="history"></div></div></article>
-  <article class="card how"><div class="card-b">
-    <h2 style="font-size:24px;margin-bottom:10px" data-i18n="how">How it works</h2>
-    <ol><li><span>01</span><span>Pick a seat and an area on the map.</span></li><li><span>02</span><span>When a round is open, use <b>Vote in</b> or <b>Vote out</b> beside one contestant. One ballot per account per contest per round.</span></li><li><span>03</span><span>Ballots stay private. Totals are hidden until the round's results are published at the daily reveal.</span></li><li><span>04</span><span>Published rules decide eliminations, ties and minimum participation. <a href="/methodology/">Read the methodology</a>.</span></li></ol>
-    <div class="ad" style="margin-top:14px"><p class="label">advertisement</p>Reserved for clearly labelled, nonpolitical advertising. No advertiser or sponsor can affect contests or results.</div>
-  </div></article>
-</section>
-<p class="small dim">${icon('eye', 'sm')} <span data-i18n="statsDef">Online = open tabs active in the last 90 seconds. Visits = browsing sessions. Counted on our server without cookies for tracking or political data.</span></p>`;
+</section>`;
   const jsonld = [
     { '@context': 'https://schema.org', '@type': 'WebSite', name: 'KITI.CO.KE', url: SITE + '/', inLanguage: ['en', 'sw'], description: 'Independent, unofficial Kenyan political information and public participation platform.' },
     { '@context': 'https://schema.org', '@type': 'Organization', name: 'KITI.CO.KE', url: SITE + '/', logo: SITE + '/icon-512.png', slogan: 'Every seat matters.' }
@@ -207,20 +206,17 @@ function homePage() {
   add('/', layout({ title: 'KITI.CO.KE · Kiti ni ya nani? Every seat matters.', description: 'Explore Kenyan leaders by county, constituency and ward, compare profiles and take part in clearly labelled unofficial rounds. Independent and not affiliated with the IEBC.', pathname: '/', body, jsonld, script: '/assets/app.js' }), 1.0);
 }
 
-function areaSections({ cfg, officeholders, childrenTitle, childrenHtml, intro }) {
-  const data = `<script type="application/json" id="areaData">${JSON.stringify(cfg).replace(/</g, '\\u003c')}</script>`;
-  return `${data}
-<p class="prose">${intro}</p>
-<div class="actions"><a class="btn lime" href="/#seat=${cfg.seats[0]}&area=${esc(cfg.code)}">${icon('map')}Open on the main map</a>
-<button class="btn ghost" type="button" onclick="document.getElementById('joinBtn').click()">${icon('user-plus', 'sm')}Nominate an aspirant here</button>
-<button class="btn ghost" data-report="${esc(cfg.code)}" data-report-type="area" data-report-title="${esc(cfg.name)}">${icon('flag', 'sm')}Report or correct</button></div>
-<section class="stage">
-  <article class="card minimap"><div class="card-h"><h2 style="font-size:20px">${esc(childrenTitle)} map</h2></div><svg id="miniMap" role="group" aria-label="Map of ${esc(cfg.name)}"></svg></article>
-  <article class="card"><div class="card-b"><h2 style="font-size:22px">KITI contests here</h2><div id="liveContests"><p class="dim">Loading…</p></div>
-    <p class="sect-title">current officeholders</p>${officeholders}</div></article>
+function areaSections({ cfg, childrenTitle, childrenHtml }) {
+  const data = `<script type="application/json" id="areaData">${JSON.stringify({ code: cfg.code, county: cfg.county, constituency: cfg.constituency, seats: cfg.seats }).replace(/</g, '\\u003c')}</script>`;
+  return `${data}<section class="races" id="areaRaces" aria-label="Races"></section>
+<section class="live-card card" aria-label="Live votes" style="margin-top:16px">
+  <div class="card-b">
+    <div class="live-h"><h2><span class="livetag"><i></i></span><span data-i18n="liveVotes">Live votes</span></h2>
+      <div class="live-tot"><span class="lt in" title="Vote in today">↑ <b id="inCount">0</b></span><span class="lt out" title="Vote out today">↓ <b id="outCount">0</b></span></div></div>
+    <div id="liveList"></div>
+  </div>
 </section>
-<section id="simRoot" aria-label="Results simulation"><p class="dim">Loading simulation…</p></section>
-<h2>${esc(childrenTitle)}</h2>${childrenHtml}`;
+${childrenHtml ? `<h2 class="sub-h">${esc(childrenTitle)}</h2>${childrenHtml}` : ''}`;
 }
 const holdersHtml = list => list.length ? `<ul class="grid-list">${list.map(personCard).join('')}</ul><p class="small dim" style="margin-top:6px">From the KITI leaders file dated 16 December 2026. Officeholders are not presented as 2027 candidates.</p>` : '<p class="small dim">No officeholder record yet.</p>';
 
@@ -234,7 +230,7 @@ function areaPages(areas, directory) {
   for (const w of areas.wards) { vConst[w[2]] = (vConst[w[2]] || 0) + (w[3] || 0); vCounty[constCounty[w[2]]] = (vCounty[constCounty[w[2]]] || 0) + (w[3] || 0); }
   const byCounty = new Map();
   for (const p of directory) if (p.county_code) (byCounty.get(p.county_code) || byCounty.set(p.county_code, []).get(p.county_code)).push(p);
-  const countyList = [];
+  const countyList = []; const countyCode = Object.fromEntries(areas.counties.map(([c, n]) => [slug(n), c]));
 
   for (const [code, name] of areas.counties) {
     const s = slug(name); countyList.push([s, name]);
@@ -246,13 +242,12 @@ function areaPages(areas, directory) {
     const items = [['/', 'Home'], ['/counties/', 'Counties'], [`/counties/${s}/`, `${name} County`]];
     const cfg = { code, level: 'county', name: `${name} County`, county: code, seats: ['governor', 'senator', 'woman_rep', 'president'], voters: vCounty[code] || 0,
       links: Object.fromEntries(consts.map(c => ['C' + c[0], `/constituencies/${slug(c[1])}/`])), names: Object.fromEntries(consts.map(c => ['C' + c[0], c[1]])) };
-    const children = `<ul class="grid-list">${consts.map(([cc, cn]) => { const mp = mps.find(m => m.constituency_code === 'C' + cc); return `<li><a href="/constituencies/${slug(cn)}/"><span>${esc(cn)}<small>${mp ? 'MP: ' + esc(mp.name) : 'Constituency ' + esc(cc)} · ${fmtN(vConst[cc])} voters</small></span></a></li>`; }).join('')}</ul>`;
-    const body = `${crumbs(items)}<section class="page"><p class="label">county ${esc(code)} · ${consts.length} constituencies · ${fmtN(vCounty[code])} registered voters (IEBC 2022)</p><h1>${esc(name)} County</h1>
-${areaSections({ cfg, officeholders: holdersHtml(county), childrenTitle: 'Constituencies', childrenHtml: children,
-  intro: `${esc(name)} County elects a Governor, a Senator and a County Woman Representative, plus ${consts.length} Members of Parliament and its Members of County Assembly. It had ${fmtN(vCounty[code])} registered voters in 2022.` })}</section>`;
+    const children = `<div class="chips">${consts.map(([cc, cn]) => `<a class="chip" href="/constituencies/${slug(cn)}/">${esc(cn)}</a>`).join('')}</div>`;
+    const body = `${crumbs(items)}<section class="page area-page"><h1 class="with-flag">${flag(code, 'lg')}${esc(name)} County</h1>
+${areaSections({ cfg, childrenTitle: 'Constituencies', childrenHtml: children })}</section>`;
     add(`/counties/${s}/`, layout({ title: `${name} County: leaders, seats and simulation`, description: `${name} County, Kenya: Governor, Senator and Woman Representative, ${consts.length} constituencies, ${fmtN(vCounty[code])} registered voters, KITI contests and a results simulator.`, pathname: `/counties/${s}/`, body, jsonld: [crumbLd(items)], script: '/assets/area.js' }), 0.7);
   }
-  add('/counties/', layout({ title: 'Kenya\'s 47 counties', description: 'Browse all 47 counties of Kenya, their elective seats and simulations.', pathname: '/counties/', body: `${crumbs([['/', 'Home'], ['/counties/', 'Counties']])}<section class="page"><h1>47 counties</h1><ul class="grid-list">${countyList.sort((a, b) => a[1].localeCompare(b[1])).map(([s, n]) => `<li><a href="/counties/${s}/">${esc(n)} County</a></li>`).join('')}</ul></section>` }), 0.6);
+  add('/counties/', layout({ title: 'Kenya\'s 47 counties', description: 'Browse all 47 counties of Kenya, their elective seats and simulations.', pathname: '/counties/', body: `${crumbs([['/', 'Home'], ['/counties/', 'Counties']])}<section class="page"><h1>47 counties</h1><ul class="grid-list">${countyList.sort((a, b) => a[1].localeCompare(b[1])).map(([s, n]) => `<li><a href="/counties/${s}/" class="county-link">${flag(countyCode[s])}<span>${esc(n)} County</span></a></li>`).join('')}</ul></section>` }), 0.6);
 
   for (const [code, name, cc] of areas.constituencies) {
     const s = slug(name); const cname = countyName[cc];
@@ -261,11 +256,9 @@ ${areaSections({ cfg, officeholders: holdersHtml(county), childrenTitle: 'Consti
     const items = [['/', 'Home'], ['/counties/', 'Counties'], [`/counties/${slug(cname)}/`, `${cname} County`], [`/constituencies/${s}/`, name]];
     const cfg = { code: 'C' + code, level: 'constituency', name, county: cc, seats: ['mp', 'president'], voters: vConst[code] || 0,
       links: Object.fromEntries(wards.map(w => ['W' + w[0], `/wards/${wardSlug(w)}/`])), names: Object.fromEntries(wards.map(w => ['W' + w[0], w[1]])) };
-    const children = `<ul class="grid-list">${wards.map(w => `<li><a href="/wards/${wardSlug(w)}/"><span>${esc(w[1])}<small>Ward ${esc(w[0])} · ${fmtN(w[3])} voters</small></span></a></li>`).join('')}</ul>`;
-    const body = `${crumbs(items)}<section class="page"><p class="label">constituency ${esc(code)} · ${esc(cname)} county · ${fmtN(vConst[code])} registered voters</p><h1>${esc(name)}</h1>
-${mp.length > 1 ? '<p class="notice">The source file lists more than one current MP record for this seat. The records are under review.</p>' : ''}
-${areaSections({ cfg, officeholders: holdersHtml(mp), childrenTitle: 'Wards', childrenHtml: children,
-  intro: `${esc(name)} is one of ${areas.constituencies.filter(c => c[2] === cc).length} constituencies in ${esc(cname)} County, with ${wards.length} county assembly wards and ${fmtN(vConst[code])} registered voters in 2022. It elects one Member of Parliament.` })}</section>`;
+    const children = `<div class="chips">${wards.map(w => `<a class="chip" href="/wards/${wardSlug(w)}/">${esc(w[1])}</a>`).join('')}</div>`;
+    const body = `${crumbs(items)}<section class="page area-page"><h1 class="with-flag">${flag(cc)}${esc(name)}</h1>
+${areaSections({ cfg, childrenTitle: 'Wards', childrenHtml: children })}</section>`;
     add(`/constituencies/${s}/`, layout({ title: `${name} constituency, ${cname} County`, description: `${name} constituency in ${cname} County, Kenya: MP, ${wards.length} wards, ${fmtN(vConst[code])} registered voters, KITI contests and a results simulator.`, pathname: `/constituencies/${s}/`, body, jsonld: [crumbLd(items)], script: '/assets/area.js' }), 0.6);
   }
 
@@ -273,15 +266,15 @@ ${areaSections({ cfg, officeholders: holdersHtml(mp), childrenTitle: 'Wards', ch
     const [code, name, kc, voters] = w; const s = wardSlug(w); const kname = constName[kc]; const cc = constCounty[kc]; const cname = countyName[cc];
     const sib = areas.wards.filter(x => x[2] === kc);
     const items = [['/', 'Home'], ['/counties/', 'Counties'], [`/counties/${slug(cname)}/`, `${cname} County`], [`/constituencies/${slug(kname)}/`, kname], [`/wards/${s}/`, name]];
-    const cfg = { code: 'W' + code, level: 'ward', name: `${name} Ward`, county: cc, constituency: 'C' + kc, seats: ['mca'], voters: voters || 0,
+    const cfg = { code: 'W' + code, level: 'ward', name: `${name} Ward`, county: cc, constituency: 'C' + kc, seats: ['mca', 'mp'], voters: voters || 0,
       links: Object.fromEntries(sib.map(x => ['W' + x[0], `/wards/${wardSlug(x)}/`])), names: Object.fromEntries(sib.map(x => ['W' + x[0], x[1]])) };
-    const children = `<ul class="grid-list">${sib.filter(x => x[0] !== code).map(x => `<li><a href="/wards/${wardSlug(x)}/"><span>${esc(x[1])}<small>${fmtN(x[3])} voters</small></span></a></li>`).join('')}</ul>`;
-    const body = `${crumbs(items)}<section class="page"><p class="label">ward ${esc(code)} · ${esc(kname)} · ${esc(cname)} county</p><h1>${esc(name)} Ward</h1>
-${areaSections({ cfg, officeholders: '<p class="small dim">Member of County Assembly records have not been imported yet.</p>', childrenTitle: `Other wards in ${kname}`, childrenHtml: children,
-  intro: `${esc(name)} is a county assembly ward in ${esc(kname)} constituency, ${esc(cname)} County, with ${fmtN(voters)} registered voters in 2022. It elects one Member of County Assembly (MCA).` })}</section>`;
+    const children = `<div class="chips">${sib.filter(x => x[0] !== code).map(x => `<a class="chip" href="/wards/${wardSlug(x)}/">${esc(x[1])}</a>`).join('')}</div>`;
+    const body = `${crumbs(items)}<section class="page area-page"><h1 class="with-flag">${flag(cc)}${esc(name)} Ward</h1>
+${areaSections({ cfg, childrenTitle: `Other wards in ${kname}`, childrenHtml: children })}</section>`;
     add(`/wards/${s}/`, layout({ title: `${name} Ward, ${kname}, ${cname} County`, description: `${name} Ward in ${kname} constituency, ${cname} County: ${fmtN(voters)} registered voters, the MCA contest on KITI and a results simulator.`, pathname: `/wards/${s}/`, body, jsonld: [crumbLd(items)], script: '/assets/area.js' }), 0.4);
   }
 }
+const flag = (code, cls = '') => code && /^[0-9]{3}$/.test(code) ? `<img class="flag ${cls}" src="/media/flags/${code}.webp" alt="" width="60" height="40" loading="lazy">` : '';
 const fmtN = n => Number(n || 0).toLocaleString('en-KE');
 
 function leaderPages(directory) {
@@ -292,7 +285,7 @@ function leaderPages(directory) {
     const status = CLASS[p.record_class] || p.record_class;
     const body = `${crumbs(items)}
 <section class="page">
-  <div class="profile-head">${p.photo ? `<span class="avatar photo" aria-hidden="true"><img src="${esc(p.photo)}" alt="" width="88" height="88"></span>` : `<div class="avatar" aria-hidden="true">${esc(initials(p.name))}</div>`}
+  <div class="profile-head">${p.photo ? `<span class="avatar photo" aria-hidden="true"><img src="${esc(p.photo)}" alt="" width="88" height="88"></span>` : `<div class="avatar noimg" aria-hidden="true">${PERSON_ICON}</div>`}
     <div><p class="label">${esc(status)}</p><h1>${esc(p.name)}</h1><p class="dim" style="margin-top:6px">${esc(OFFICE[p.office] || p.office)}${where ? ' · ' + esc(where) : ''}</p></div></div>
   ${p.under_review ? `<p class="notice">${icon('info', 'sm')}<span>Part of this record conflicts with another record in our source file and is under review. Please treat it with caution.</span></p>` : ''}
   <table class="facts-table"><tbody>
@@ -356,7 +349,7 @@ function contestPages(directory) {
   const seatId = { president: 'president', governor: 'governor', senator: 'senator', 'woman-representative': 'woman_rep', 'member-of-parliament': 'mp', mca: 'mca' };
   for (const [s, name, scope] of seats) {
     if (s === 'president') {
-      const PARTY_COLOUR = { UDA: '#f2c200', ODM: '#ff7b1c' };
+      const PARTY_COLOUR = { UDA: '#f2c200', ODM: '#ff7b1c', LMM: '#1f6bff' };
       const preset = ['william-samoei-ruto', 'edwin-watenya-sifuna'].map(sl => directory.find(p => p.slug === sl)).filter(Boolean)
         .map(p => ({ name: p.name.replace(/^(\S+) .* (\S+)$/, '$1 $2'), slug: p.slug, party: p.party || '', logo: p.party_logo || '', photo: p.photo || '', color: PARTY_COLOUR[p.party] || '' }));
       const cfg = { president: true, code: 'KE', name: 'Kenya', seats: ['president'], preset };
@@ -379,7 +372,7 @@ ${preset.length === 2 ? `<p class="label">hypothetical match-up: ${esc(preset[0]
 function staticPages() {
   for (const p of LEGAL) {
     const items = [['/', 'Home'], [p.path, p.title]];
-    const body = `${crumbs(items)}<section class="page"><p class="label">${esc(p.label || 'kiti.co.ke')}</p><h1>${esc(p.title)}</h1>${p.draft ? `<p class="notice">${icon('info', 'sm')}<span>Draft pending review by a Kenyan lawyer. Last updated ${esc(p.updated)}.</span></p>` : ''}<div class="prose">${p.html}</div></section>`;
+    const body = `${crumbs(items)}<section class="page"><p class="label">${esc(p.label || 'kiti.co.ke')}</p><h1>${esc(p.title)}</h1><div class="prose">${p.html}</div></section>`;
     add(p.path, layout({ title: p.title, description: p.description, pathname: p.path, body, noindex: !!p.noindex, script: p.script || '/assets/page.js', current: p.path }), p.priority ?? 0.3, !p.noindex);
   }
 }

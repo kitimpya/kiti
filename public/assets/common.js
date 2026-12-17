@@ -46,6 +46,8 @@ export async function rpc(name, args = {}, { auth = false } = {}) {
   return r.json();
 }
 const cache = new Map();
+export const PERSON_ICON = '<svg class="ph-icon" viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="37" r="17"/><path d="M15 92c2-20 16-32 33-32s31 12 33 32z"/></svg>';
+export function uncache(prefix) { for (const k of [...cache.keys()]) if (k.startsWith(prefix)) cache.delete(k); }
 export function cached(key, fn, ttl = 60000) {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.t < ttl) return hit.p;
@@ -143,17 +145,21 @@ export function initStats() {
 export const sessionId = () => store.sget('kiti-session');
 
 // ---------------------------------------------------------------- shared sheets
-export function openSupport() {
+export async function openSupport() {
+  const sp = (await settings()).support;
+  const payUrl = sp?.enabled ? safeUrl(sp.paystack_url || '') : '';
+  const pay = payUrl ? `<p><a class="btn lime" href="${esc(payUrl)}" target="_blank" rel="noopener">${icon('hand-heart', 'sm')}${esc(sp.label || 'Donate with Paystack')} ↗</a></p>
+    <p class="small dim">Card, M-Pesa and bank payments are handled securely by Paystack. KITI never sees your card details.</p>` : '';
   const m = CONFIG.MPESA;
   const mpesa = m && m.number
     ? `<p><b>M-Pesa ${m.type === 'paybill' ? 'Paybill' : 'Till'}:</b> ${esc(m.number)}${m.account ? ` · Account: ${esc(m.account)}` : ''}${m.name ? ` · ${esc(m.name)}` : ''}</p>`
-    : `<p class="dim small">M-Pesa donation details will appear here once the account has been verified.</p>`;
+    : (payUrl ? '' : `<p class="dim small">Donations will open here soon.</p>`);
   sheet(`
     <p class="label">${icon('hand-heart', 'sm')} keep kiti free</p>
     <h3>${esc(t('support'))}</h3>
     <p>KITI.CO.KE is free to use. There are no subscriptions, paid votes, paid rankings or paid verification, and there never will be.</p>
     <p>Voluntary donations and clearly labelled, nonpolitical sponsorships help pay for hosting. Money never affects how contests, aspirants or results are treated.</p>
-    ${mpesa}
+    ${pay}${mpesa}
     <p class="small dim">Sponsorship enquiries: use <a href="/contact/">the contact form</a>.</p>
     <div class="row"><button class="btn" data-close>${esc(t('close'))}</button></div>`);
 }
@@ -190,46 +196,81 @@ export function openReport({ targetType = 'site', targetRef = location.pathname,
   });
 }
 
-export async function openSignIn(reason = '') {
-  sheet(`
-    <p class="label">${icon('log-in', 'sm')} account</p>
-    <h3>${esc(t('signIn'))}</h3>
-    ${reason ? `<p>${esc(reason)}</p>` : ''}
-    <p>Browsing is open to everyone. You need a verified account to take part in rounds or to manage an aspirant profile. A verified email shows you control that address. It does not prove citizenship or voter registration.</p>
-    <form id="otpForm" style="display:grid;gap:10px">
-      <label>Email address <input type="email" name="email" required autocomplete="email"></label>
-      <button class="btn lime">Email me a sign-in link</button>
-    </form>
-    ${CONFIG.GOOGLE_SIGN_IN ? `<button class="btn" id="googleBtn">Continue with Google</button>` : ''}
-    <p class="small dim">By signing in you agree to the <a href="/terms/">terms</a> and <a href="/privacy/">privacy policy</a>.</p>
+const safeUrl = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
+export async function renderPromo() {
+  const s = await settings();
+  const tb = s.top_bar, bar = $('#topBar');
+  if (bar && tb?.enabled && (tb.text || tb.copy || tb.link)) {
+    const link = safeUrl(tb.link || '');
+    bar.innerHTML = `<div class="topstrip-in">${tb.label ? `<b>${esc(tb.label)}</b>` : ''}${tb.text ? `<span>${esc(tb.text)}</span>` : ''}
+      ${tb.copy ? `<code>${esc(tb.copy)}</code><button type="button" class="ts-btn" id="tsCopy">copy</button>` : ''}
+      ${link ? `<a class="ts-btn" href="${esc(link)}" target="_blank" rel="noopener sponsored">${esc(tb.link_label || 'open')} ↗</a>` : ''}</div>`;
+    bar.hidden = false;
+    $('#tsCopy')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(tb.copy); toast('Copied'); } catch { toast(tb.copy); } });
+  }
+  const sp = s.sponsor, slot = $('#sponsorSlot');
+  const wanted = location.pathname === '/' || /^\/(counties|constituencies|wards)\/[^/]+\/$/.test(location.pathname);
+  if (slot && wanted && sp?.enabled && sp.image) {
+    const img = safeUrl(sp.image), link = safeUrl(sp.link || '');
+    if (img) {
+      slot.innerHTML = `<span class="sp-label">Sponsored</span>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener sponsored">` : ''}<img src="${esc(img)}" alt="${esc(sp.alt || 'Sponsor')}" loading="lazy">${link ? '</a>' : ''}`;
+      slot.hidden = false;
+      const seats = $('#seats'), races = $('#areaRaces');
+      if (location.pathname === '/' && seats) seats.after(slot); else if (races) races.after(slot);
+    }
+  }
+}
+
+// Small, safe text format for admin-edited pages: ## headings, - lists, **bold**, [text](url), blank line = paragraph.
+export function renderText(src) {
+  const inline = t => esc(t)
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/\[([^\]]+)\]\(((?:https?:\/\/|\/|mailto:)[^)\s]+)\)/g, (m, a, u) => `<a href="${u}"${/^https?:/.test(u) ? ' target="_blank" rel="noopener"' : ''}>${a}</a>`);
+  return String(src || '').replace(/\r/g, '').split(/\n{2,}/).map(block => {
+    const lines = block.split('\n').filter(l => l.trim());
+    if (!lines.length) return '';
+    if (/^#{2,3}\s/.test(lines[0]) && lines.length === 1) return `<h2>${inline(lines[0].replace(/^#{2,3}\s+/, ''))}</h2>`;
+    if (lines.every(l => /^\s*[-*]\s+/.test(l))) return `<ul>${lines.map(l => `<li>${inline(l.replace(/^\s*[-*]\s+/, ''))}</li>`).join('')}</ul>`;
+    return lines.map(l => /^#{2,3}\s/.test(l) ? `<h2>${inline(l.replace(/^#{2,3}\s+/, ''))}</h2>` : `<p>${inline(l)}</p>`).join('');
+  }).join('\n');
+}
+
+export function openMenu() {
+  const L = document.documentElement.lang === 'sw';
+  sheet(`<p class="label">${icon('menu', 'sm')} menu</p>
+    <nav class="menu-grid" aria-label="All pages">
+      <a href="/">${icon('home')}<span>${esc(t('tabVote'))}</span></a>
+      <a href="/results/">${icon('trophy')}<span>${esc(t('tabResults'))}</span></a>
+      <a href="/leaders/">${icon('users')}<span>${esc(t('tabLeaders'))}</span></a>
+      <a href="/parties/">${icon('flag')}<span>Parties</span></a>
+      <a href="/counties/">${icon('map')}<span>Counties</span></a>
+      <a href="/contests/president/">${icon('landmark')}<span>Simulator</span></a>
+      <button type="button" data-m="nominate">${icon('user-plus')}<span>${esc(t('join'))}</span></button>
+      <button type="button" data-m="support">${icon('hand-heart')}<span>${esc(t('support'))}</span></button>
+      <a href="/contact/">${icon('external-link')}<span>Contact us</span></a>
+      <a href="/methodology/">${icon('info')}<span>How it works</span></a>
+      <button type="button" data-m="lang">${icon('languages')}<span>${L ? 'English' : 'Kiswahili'}</span></button>
+      <button type="button" data-m="theme">${icon('moon')}<span>Light / dark</span></button>
+    </nav>
     <div class="row"><button class="btn ghost" data-close>${esc(t('close'))}</button></div>`, {
     onOpen(d) {
-      d.querySelector('#otpForm').addEventListener('submit', async e => {
-        e.preventDefault(); const btn = e.submitter; btn.disabled = true;
-        try {
-          const client = await supa();
-          const { error } = await client.auth.signInWithOtp({ email: new FormData(e.target).get('email'), options: { emailRedirectTo: `${location.origin}/account/` } });
-          if (error) throw error;
-          d.querySelector('.sheet').innerHTML = `<h3>Check your email</h3><p>We sent you a sign-in link. Open it on this device to continue.</p><div class="row"><button class="btn" data-close>${esc(t('close'))}</button></div>`;
-          d.querySelector('[data-close]').addEventListener('click', () => d.close());
-        } catch (err) { toast(err.message || 'Could not send the link'); btn.disabled = false; }
-      });
-      d.querySelector('#googleBtn')?.addEventListener('click', async () => {
-        const client = await supa();
-        await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${location.origin}/account/` } });
-      });
+      d.querySelector('[data-m="nominate"]').onclick = () => { d.close(); document.getElementById('joinBtn')?.click(); };
+      d.querySelector('[data-m="support"]').onclick = () => { d.close(); openSupport(); };
+      d.querySelector('[data-m="lang"]').onclick = () => { d.close(); document.getElementById('langBtn')?.click(); };
+      d.querySelector('[data-m="theme"]').onclick = () => { d.close(); document.getElementById('themeBtn')?.click(); };
     }
   });
 }
 
-
+// Staff only: email + password sign-in lives on /admin/. Public pages need no account.
+export async function openSignIn() { location.href = '/admin/'; }
 // ---------------------------------------------------------------- nominate an aspirant (emailed to the site owner)
 const SEATS_L = [['president', 'President', 'country'], ['governor', 'Governor', 'county'], ['senator', 'Senator', 'county'], ['woman_rep', 'Woman Representative', 'county'], ['mp', 'Member of Parliament', 'constituency'], ['mca', 'Member of County Assembly', 'ward']];
 let areasP = null;
 const areaIndex = () => areasP || (areasP = fetch('/data/areas.json').then(r => r.json()));
 export async function openNominate({ seat = 'governor', area = null } = {}) {
   const A = await areaIndex();
-  const parties = await cached('parties', () => rpc('kiti_parties'), 3600e3).catch(() => ({ full: [] }));
+  const parties = (await cached('parties', () => rpc('kiti_parties'), 3600e3).catch(() => null)) || { full: [] };
   const cOf = code => code?.startsWith('W') ? A.constituencies.find(c => c[0] === (A.wards.find(w => 'W' + w[0] === code) || [])[2])?.[2] : code?.startsWith('C') ? A.constituencies.find(c => 'C' + c[0] === code)?.[2] : code && code !== 'KE' ? code : '';
   const kOf = code => code?.startsWith('W') ? 'C' + (A.wards.find(w => 'W' + w[0] === code) || [])[2] : code?.startsWith('C') ? code : '';
   const init = { county: cOf(area) || '', const: kOf(area) || '', ward: area?.startsWith('W') ? area : '' };
@@ -289,6 +330,9 @@ export function initShell({ onLang } = {}) {
   initLang(onLang);
   initStats();
   $('#supportBtn')?.addEventListener('click', openSupport);
+  $('#tabMore')?.addEventListener('click', openMenu);
+  renderPromo();
+  $('#tabNominate')?.addEventListener('click', () => $('#joinBtn')?.click());
   if (!document.body.dataset.ownJoin) $('#joinBtn')?.addEventListener('click', () => openNominate(window.KITI_NOMINATE || {}));
   $$('[data-report]').forEach(b => b.addEventListener('click', () => openReport({ targetType: b.dataset.reportType || 'site', targetRef: b.dataset.report, title: b.dataset.reportTitle || '' })));
 }

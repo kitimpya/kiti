@@ -148,7 +148,7 @@ grant execute on function public.kiti_cast_ballot(uuid, uuid, text) to authentic
 -- 3. Photos and party logos that staff can correct.
 create or replace function public.kiti_photo_auth() returns boolean
 language sql stable security definer set search_path = '' as $$
-  select kiti_private.has_role('data_editor')
+  select kiti_private.has_role(array['data_editor'])
 $$;
 revoke execute on function public.kiti_photo_auth() from public, anon;
 grant execute on function public.kiti_photo_auth() to authenticated;

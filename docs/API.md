@@ -48,3 +48,7 @@ After signing in once on `/account/`, run this in the Supabase SQL editor (owner
 insert into kiti_private.user_roles(user_id, role)
 select id, 'admin' from auth.users where email = 'YOUR-EMAIL' on conflict do nothing;
 ```
+
+## Admin dashboard functions (17 Dec 2026)
+
+All require a staff role and are audited. Races: `kiti_admin_race`, `kiti_admin_update_aspirant`, `kiti_admin_reorder_aspirants`, `kiti_admin_bulk_aspirants` (approve, withdraw, pending, delete; aspirants with votes cannot be deleted), `kiti_admin_list_aspirant`. Nominations: `kiti_admin_bulk_nominations` (status or delete), `kiti_admin_convert_nomination`. Reports: `kiti_admin_bulk_reports`. Leaders: `kiti_admin_bulk_leaders` (show, hide, verify, unverify), `kiti_admin_update_leader`. Parties: `kiti_admin_add_party`, `kiti_admin_save_party`, `kiti_admin_delete_party` (only when unused). Pages: `kiti_admin_pages`, `kiti_admin_save_page`, `kiti_admin_reset_page`; public `kiti_page`. Settings keys `home_text`, `top_bar`, `sponsor` are public and set with `kiti_admin_set_setting`.
