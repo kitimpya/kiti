@@ -167,7 +167,7 @@ function personRow(p, { contestant = false, voting = null } = {}) {
   const page = contestant ? p.leader_slug : p.slug;
   const link = page ? `<a href="/leaders/${esc(page)}/">${esc(p.name)}</a>` : `<strong>${esc(p.name)}</strong>`;
   const badges = contestant
-    ? `<span class="badge ${p.verification === 'verified' ? 'ok' : ''}">${esc(p.verification === 'verified' ? t('verified') : p.verification === 'owner_listed' ? t('ownerListed') : t('selfRegistered'))}</span>`
+    ? `<span class="badge ${p.verification === 'verified' ? 'ok' : ''}">${esc(p.verification === 'verified' ? t('verified') : p.verification === 'owner_listed' ? t('ownerListed') : p.verification === 'incumbent' ? t('incumbent') : t('selfRegistered'))}</span>`
     : `<span class="badge">${esc(t('officeholderNote'))}</span>${p.under_review ? `<span class="badge warn">${esc(t('underReview'))}</span>` : ''}`;
   let votes = '';
   if (contestant && voting) {
@@ -236,12 +236,15 @@ async function renderContest() {
 
   let html = '';
   const office = OFFICE_FOR_SEAT[seat];
-  const holders = (info?.officeholders || []).filter(p => p.office === office);
-  html += `<p class="sect-title">${esc(t('officeholder'))}</p>`;
-  html += holders.length ? `<ul class="people">${holders.map(p => personRow(p)).join('')}</ul>`
-    : `<p class="small dim">${esc(seat === 'mca' ? 'MCA records have not been imported yet.' : t('noOfficeholder'))}</p>`;
+  const entries = c ? contest.entries.slice().sort((x, y) => (y.verification === 'incumbent') - (x.verification === 'incumbent')) : [];
+  const contesting = new Set(entries.map(e => e.leader_slug).filter(Boolean));
+  const holders = (info?.officeholders || []).filter(p => p.office === office && !contesting.has(p.slug));
+  if (holders.length || !entries.some(e => e.verification === 'incumbent')) {
+    html += `<p class="sect-title">${esc(t('officeholder'))}</p>`;
+    html += holders.length ? `<ul class="people">${holders.map(p => personRow(p)).join('')}</ul>`
+      : `<p class="small dim">${esc(seat === 'mca' ? 'MCA records have not been imported yet.' : t('noOfficeholder'))}</p>`;
+  }
 
-  const entries = c ? contest.entries : [];
   let mine = null;
   if (entries.length && round?.is_open && await currentUser()) { try { mine = await rpc('kiti_my_ballot', { p_round: round.id }, { auth: true }); } catch {} }
   if (token !== renderToken) return;
