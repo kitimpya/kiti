@@ -34,6 +34,14 @@ export async function renderFeed({ inList, outList, inCount, outCount, inScope, 
   outList.innerHTML = d.out.length ? `<ul class="feed">${d.out.map(item).join('')}</ul>` : empty(t('noVotesYet'));
 }
 
+function activity(v) {
+  const sw = document.documentElement.lang === 'sw';
+  const who = sw ? 'Mtu' : 'Someone';
+  const origin = v.county ? ` ${esc(t('from'))} <strong>${esc(v.county)}</strong>` : '';
+  const action = sw ? (v.choice === 'in' ? 'amempigia kura ya kumuunga mkono' : 'amempigia kura ya kumwondoa') : t(v.choice === 'in' ? 'votedIn' : 'votedOut');
+  return `<li class="feed-item"><span>${who}${origin} <span class="vtag ${v.choice === 'in' ? 'in' : 'out'}">${esc(action)}</span> <strong>${esc(v.name)}</strong></span><time datetime="${esc(v.at)}">${esc(ago(v.at))}</time></li>`;
+}
+
 /** One list with Vote in and Vote out mixed, newest first. */
 export async function renderLive({ list, inCount, outCount, scope, seat = null, area = null, scopeLabel = '' }) {
   let d = await rpc('kiti_recent_votes', { p_seat: seat, p_area: area, p_limit: 12 }).then(validFeed).catch(() => null);
@@ -47,6 +55,6 @@ export async function renderLive({ list, inCount, outCount, scope, seat = null, 
   if (inCount) inCount.textContent = fmt(d.today_in || 0);
   if (outCount) outCount.textContent = fmt(d.today_out || 0);
   const all = [...d.in, ...d.out].sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 14);
-  list.innerHTML = all.length ? `<ul class="feed">${all.map(item).join('')}</ul>` : `<div class="empty">${esc(t('noVotesYet'))}</div>`;
+  list.innerHTML = all.length ? `<ul class="feed">${all.map(list.closest('.map-column') ? activity : item).join('')}</ul>` : `<div class="empty">${esc(t('noVotesYet'))}</div>`;
 }
 
