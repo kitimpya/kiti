@@ -311,16 +311,30 @@ function leaderPages(directory) {
     const ld = { '@context': 'https://schema.org', '@type': 'Person', name: p.name, jobTitle: OFFICE[p.office] || p.office, url: `${SITE}/leaders/${p.slug}/`, ...(p.party ? { affiliation: { '@type': 'PoliticalParty', name: p.party } } : {}) };
     add(`/leaders/${p.slug}/`, layout({ title: `${p.name} · ${OFFICE[p.office] || p.office}`, description: `${p.name}, ${OFFICE[p.office] || p.office}${where ? ', ' + where : ''}. Source-dated profile on KITI.CO.KE, an independent and unofficial Kenyan civic platform.`, pathname: `/leaders/${p.slug}/`, body, jsonld: [crumbLd(items), ld] }), 0.5);
   }
-  const groups = [['Current national and parliamentary leadership', p => p.record_class === 'current_officeholder' && ['president', 'deputy_president', 'speaker_senate', 'speaker_national_assembly', 'deputy_speaker_senate', 'deputy_speaker_national_assembly', 'senate_majority_leader', 'senate_minority_leader', 'na_majority_leader', 'na_minority_leader'].includes(p.office)],
-    ['Governors and deputy governors', p => p.record_class === 'current_officeholder' && ['governor', 'deputy_governor'].includes(p.office)],
-    ['Senators', p => p.record_class === 'current_officeholder' && ['senator', 'nominated_senator'].includes(p.office)],
-    ['County Woman Representatives', p => p.record_class === 'current_officeholder' && p.office === 'woman_rep'],
-    ['Members of Parliament', p => p.record_class === 'current_officeholder' && ['mp', 'nominated_mp'].includes(p.office)],
-    ['Former officeholders and historical records', p => p.record_class !== 'current_officeholder']];
-  const body = `${crumbs([['/', 'Home'], ['/leaders/', 'Leaders']])}<section class="page"><p class="label">${directory.length} public records · source dated 16 December 2026</p><h1>Leaders</h1>
-<p class="prose">Officeholders from the KITI leaders source file, classified by office. Records are not yet independently verified, and some are under review where the source conflicts. Nobody here is presented as a 2027 candidate. Self-registered aspirants appear on contest pages once approved.</p>
-${groups.map(([h, f]) => { const list = directory.filter(f).sort((a, b) => a.name.localeCompare(b.name)); return list.length ? `<h2>${esc(h)} <span class="dim">(${list.length})</span></h2><ul class="grid-list">${list.map(personCard).join('')}</ul>` : ''; }).join('')}</section>`;
-  if (directory.length) add('/leaders/', layout({ title: 'Kenyan political leaders', description: 'Browse Kenyan governors, senators, woman representatives and members of parliament by office. Unofficial, source-dated records.', pathname: '/leaders/', body, current: '/leaders/' }), 0.8);
+  const people = directory.filter(p => p.slug).sort((a,b)=>a.name.localeCompare(b.name));
+  const items = [['/', 'Home'], ['/leaders/', 'Leaders']];
+  const card = p => {
+    const office = OFFICE[p.office] || p.office || 'Other';
+    const status = CLASS[p.record_class] || p.record_class || 'Unknown';
+    return `<article data-office="${esc(office)}" data-county="${esc(p.county||'')}" data-party="${esc(p.party||'')}" data-status="${esc(status)}">
+      <a href="/leaders/${esc(p.slug)}/">${avatar(p)}<small>${esc(status)}</small><h2>${esc(p.name)}</h2>
+      <strong>${esc(office)}</strong><span>${esc([p.constituency,p.county,p.party].filter(Boolean).join(' · '))}</span></a>
+      <div><button class="btn lime" data-vote="in" disabled>Vote In</button><button class="btn ghost" data-vote="out" disabled>Vote Out</button></div>
+      <button class="correct" data-report="${esc(p.slug)}" data-report-type="leader" data-report-title="${esc(p.name)}">✎ Suggest a correction</button></article>`;
+  };
+  const body = `${crumbs(items)}<section class="page directory">
+    <header><p class="label">Kenya · Public directory</p><h1>Explore Kenya’s leaders</h1>
+    <p>Current and former officeholders from records dated 16 December 2026. Some details are under review. Listing does not imply candidacy.</p></header>
+    <div class="browse"><aside><form id="filters">
+    <label>Search leaders<input type="search" placeholder="Name or constituency" name="term"></label>
+    <details open><summary>Filters</summary>${['Office','County','Party','Status'].map(k=>`<label>${k}<select name="${k.toLowerCase()}"><option value="">All</option></select></label>`).join('')}</details>
+    <button class="btn ghost" type="reset">Clear filters</button></form></aside>
+    <div><p>Unofficial directory vote · Vote In one leader and Vote Out several others per round. Choices are final and separate from contest results. Shared connections may share a vote.</p>
+    <p id="voteInfo" role="status"></p><p class="label" id="matches" aria-live="polite">${people.length} leaders</p>
+    <div id="profiles">${people.map(card).join('')}</div><noscript>Enable JavaScript for filters, corrections and voting.</noscript></div></div></section>`;
+  const collection = {'@context':'https://schema.org','@type':'CollectionPage',url:SITE+'/leaders/',name:'Explore Kenya’s leaders',
+    mainEntity:{'@type':'ItemList',numberOfItems:people.length,itemListElement:people.map((p,i)=>({'@type':'ListItem',position:i+1,url:SITE+'/leaders/'+p.slug+'/',name:p.name}))}};
+  if (people.length) add('/leaders/',layout({title:'Kenyan Leaders by County, Office and Party',description:'Explore current and former Kenyan leaders. Find governors, senators, MPs and woman representatives by county, party or office and suggest corrections.',pathname:'/leaders/',body,current:'/leaders/',script:'/assets/leaders.js',jsonld:[crumbLd(items),collection]}),0.8);
 }
 
 function partyPages(parties, directory) {
@@ -430,3 +444,4 @@ async function main() {
   console.log(`built ${pagesOut.length} pages, ${urls.length} in sitemap → dist/`);
 }
 await main();
+

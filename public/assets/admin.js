@@ -379,7 +379,7 @@ const views = {
 
   async reports(status = 'open') {
     const list = await call('kiti_admin_reports', { p_status: status });
-    body().innerHTML = `<h2>Reports and corrections</h2><div class="tabs">${['open', 'reviewing', 'resolved', 'rejected'].map(s => `<button class="chip" data-s="${s}" aria-pressed="${s === status}">${s}</button>`).join('')}</div><div id="bt"></div>`;
+    body().innerHTML = `<h2>Reports and corrections</h2><p>Verify corrections and edit the leader in Leaders before accepting. Acceptance closes the report.</p><div class="tabs">${['open', 'reviewing', 'resolved', 'rejected'].map(s => `<button class="chip" data-s="${s}" aria-pressed="${s === status}">${s}</button>`).join('')}</div><div id="bt"></div>`;
     $$('[data-s]', body()).forEach(b => b.onclick = () => guard(() => views.reports(b.dataset.s)));
     bulkTable($('#bt'), {
       rows: list, id: r => r.id, search: r => `${r.message} ${r.target_ref} ${r.kind}`,
@@ -388,7 +388,7 @@ const views = {
         `${esc(r.target_type)}: ${esc(r.target_ref)}`, `<small>${esc(new Date(r.created_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' }))}</small>`],
       filters: [{ label: 'Type', get: r => r.kind }, { label: 'About', get: r => r.target_type }],
       csv: { name: 'reports', cols: [['ID', r => r.id], ['Received', r => when(r.created_at)], ['Type', r => r.kind], ['About', r => `${r.target_type}: ${r.target_ref}`], ['Message', r => r.message], ['Contact', r => r.contact], ['Status', r => r.status], ['Resolution', r => r.resolution]] },
-      actions: [['reviewing', 'Reviewing', ''], ['resolved', 'Resolve', 'lime'], ['rejected', 'Reject', 'hot'], ['open', 'Reopen', 'ghost']],
+      actions: [['reviewing', 'Reviewing', ''], ['resolved', 'Accept / resolve', 'lime'], ['rejected', 'Reject', 'hot'], ['open', 'Reopen', 'ghost']],
       async run(action, ids) {
         const note = ['resolved', 'rejected'].includes(action) ? (prompt('Resolution note (optional)') ?? null) : null;
         const n = await call('kiti_admin_bulk_reports', { p_ids: ids, p_status: action, p_resolution: note || null }); toast(`${n} updated.`); views.reports(status);
@@ -711,3 +711,4 @@ const views = {
 };
 const show = id => guard(() => views[id]());
 boot().catch(e => { root.innerHTML = `<p class="dim">${esc(e.message)}</p>`; });
+
