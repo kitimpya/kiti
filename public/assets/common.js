@@ -46,6 +46,7 @@ export async function rpc(name, args = {}, { auth = false } = {}) {
   return r.json();
 }
 const cache = new Map();
+export function uncache(prefix) { for (const k of [...cache.keys()]) if (k.startsWith(prefix)) cache.delete(k); }
 export function cached(key, fn, ttl = 60000) {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.t < ttl) return hit.p;

@@ -158,7 +158,10 @@ function homePage() {
       <div class="maptip" id="mapTip" aria-live="polite">Tap a county</div>
       <div class="maploading" id="mapLoading">Loading…</div>
     </div>
-    <div class="card-f">Electoral boundaries follow IEBC counties, constituencies and wards. Sub-counties are administrative areas, not constituencies.</div>
+    <div class="livebarwrap"><label class="small" for="mapSeat">Live map</label>
+      <select id="mapSeat" class="field sm"><option value="president">President, by county</option><option value="governor">Governor</option><option value="senator">Senator</option><option value="woman_rep">Woman Representative</option></select>
+      <div class="legend" id="liveLegend" aria-live="polite"></div></div>
+    <div class="card-f">Areas are shaded in the party colour of whoever leads on Vote in; darker means a bigger share. Inside a county the map shows MP races. Boundaries follow IEBC counties, constituencies and wards.</div>
   </article>
   <article class="card contest" aria-live="polite" aria-labelledby="contestTitle">
     <div class="card-b" style="border-bottom:var(--b) solid var(--line)">

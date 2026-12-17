@@ -1,4 +1,4 @@
-import { $, $$, esc, initials, fmt, rpc, cached, settings, toast, sheet, openSignIn, openReport, openNominate, currentUser, initShell, icon, t } from './common.js';
+import { uncache, $, $$, esc, initials, fmt, rpc, cached, settings, toast, sheet, openSignIn, openReport, openNominate, currentUser, initShell, icon, t } from './common.js';
 import { KenyaMap, loadCounties, loadConstituencies, loadWards } from './map.js';
 
 const SEATS = [
@@ -94,6 +94,7 @@ async function drawMap() {
     }
     loading.hidden = true;
     tip.textContent = !state.county ? 'Tap a county' : !state.constituency ? 'Tap a constituency' : 'Tap a ward';
+    paintLive();
   } catch {
     loading.innerHTML = `${esc(t('mapError'))} <button class="btn sm" id="mapRetry">${esc(t('retry'))}</button>`;
     $('#mapRetry')?.addEventListener('click', drawMap);
@@ -169,7 +170,13 @@ function personRow(p, { contestant = false, voting = null } = {}) {
   const badges = contestant
     ? `<span class="badge ${p.verification === 'verified' ? 'ok' : ''}">${esc(p.verification === 'verified' ? t('verified') : p.verification === 'owner_listed' ? t('ownerListed') : p.verification === 'incumbent' ? t('incumbent') : t('selfRegistered'))}</span>`
     : `<span class="badge">${esc(t('officeholderNote'))}</span>${p.under_review ? `<span class="badge warn">${esc(t('underReview'))}</span>` : ''}`;
-  let votes = '';
+  let votes = '', bar = '';
+  if (contestant && voting?.live) {
+    const r = voting.live.rows.find(x => x.aspirant_id === p.id) || { pct: 0, in: 0, out: 0 };
+    const lead = voting.live.leader === p.id;
+    bar = `<div class="livebar" title="${r.in} Vote in · ${r.out} Vote out"><i style="width:${Math.max(r.pct, r.in ? 2 : 0)}%;background:${esc(p.party_colour || '#8d84a0')}"></i></div>
+      <span class="livepct"><b>${r.pct.toFixed(1)}%</b> · ${fmt(r.in)} in · ${fmt(r.out)} out${lead ? ` <span class="badge lead" style="--c:${esc(p.party_colour || '#8d84a0')}">${esc(t('leading'))}</span>` : ''}</span>`;
+  }
   if (contestant && voting) {
     const mine = voting.mine; const dis = !voting.enabled || !!mine;
     votes = `<div class="votes" role="group" aria-label="${esc(p.name)}">
@@ -179,7 +186,7 @@ function personRow(p, { contestant = false, voting = null } = {}) {
   }
   return `<li class="person">
     <div class="avatar">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : esc(initials(p.name))}</div>
-    <div class="who">${link}<small>${logo}${esc(p.party || 'Party not recorded')}${badges}</small></div>${votes}</li>`;
+    <div class="who">${link}<small>${logo}${esc(p.party || 'Party not recorded')}${badges}</small>${bar}</div>${votes}</li>`;
 }
 
 function nextReveal(hhmm) {
@@ -246,22 +253,24 @@ async function renderContest() {
   }
 
   let mine = null;
-  if (entries.length && round?.is_open && await currentUser()) { try { mine = await rpc('kiti_my_ballot', { p_round: round.id }, { auth: true }); } catch {} }
+  if (entries.length && round?.is_open) { try { mine = await cached(`mine:${round.id}`, () => rpc('kiti_my_vote', { p_round: round.id }), 30000); } catch {} }
   if (token !== renderToken) return;
+  const live = contest?.live || null;
+  if (live) entries.sort((x, y) => ((live.rows.find(r => r.aspirant_id === y.id) || {}).in || 0) - ((live.rows.find(r => r.aspirant_id === x.id) || {}).in || 0));
   const open = Math.max(0, MAX_ASPIRANTS - entries.length);
-  html += `<p class="sect-title">${esc(t('contestants'))} · ${entries.length}/${MAX_ASPIRANTS}</p><ul class="people">`
-    + entries.map(p => personRow(p, { contestant: true, voting: { enabled: votingEnabled && round?.is_open, mine } })).join('')
+  html += `<p class="sect-title">${esc(t('contestants'))} · ${entries.length}/${MAX_ASPIRANTS}${live ? ` <span class="livetag"><i></i>${esc(t('liveResults'))} · ${fmt(live.total)} ${esc(t('votes'))}</span>` : ''}</p><ul class="people">`
+    + entries.map(p => personRow(p, { contestant: true, voting: { enabled: votingEnabled && round?.is_open, mine, live } })).join('')
     + Array.from({ length: open }, (_, i) => `<li class="person slot"><div class="avatar slot-av" aria-hidden="true">${icon('plus', 'sm')}</div>
         <div class="who"><strong>${esc(t('openSlot'))} ${entries.length + i + 1}</strong><small>${esc(t('openSlotBody'))}</small></div>
         <div class="votes"><button class="btn sm" type="button" data-nominate>${icon('user-plus', 'sm')}${esc(t('join'))}</button></div></li>`).join('')
     + `</ul>`;
   if (entries.length) {
     if (!votingEnabled) html += `<p class="feedback dim">${icon('info', 'sm')} ${esc(t('votingOff'))}</p>`;
-    else if (mine) html += `<p class="feedback">${icon('check', 'sm')} Your ballot for round ${round.number} is recorded. Results are hidden until they are published at ${esc(cfg.daily_reveal_time || '20:00')} EAT.</p>`;
+    else if (mine) html += `<p class="feedback">${icon('check', 'sm')} ${esc(t('youVoted'))} ${esc(mine.choice === 'in' ? t('voteIn') : t('voteOut'))}: ${esc((entries.find(e => e.id === mine.aspirant_id) || {}).name || '')}. ${esc(t('newRound'))}</p>`;
     else if (round?.is_open) html += `<p class="feedback dim">${icon('info', 'sm')} ${esc(t('voteHow'))}</p>`;
   }
   body.innerHTML = html;
-  $$('#contestBody [data-vote]').forEach(b => b.addEventListener('click', () => confirmVote(round, b.dataset.id, b.dataset.name, b.dataset.vote)));
+  $$('#contestBody [data-vote]').forEach(b => b.addEventListener('click', () => castVote(round, seat, area, b.dataset.id, b.dataset.name, b.dataset.vote, b)));
   $$('#contestBody [data-nominate]').forEach(b => b.addEventListener('click', () => openNominate({ seat, area })));
 
   if (round?.is_open) startClock(new Date(round.closes_at).getTime(), t('closesIn'));
@@ -269,26 +278,55 @@ async function renderContest() {
   renderResults(contest);
 }
 
-async function confirmVote(round, id, name, choice) {
-  const user = await currentUser();
-  if (!user) { openSignIn('Sign in with a verified email to take part in this round.'); return; }
-  sheet(`<p class="label">${icon(choice === 'in' ? 'arrow-up' : 'arrow-down', 'sm')} round ${round.number}</p>
-    <h3>${choice === 'in' ? esc(t('voteIn')) : esc(t('voteOut'))}: ${esc(name)}?</h3>
-    <p>You get one ballot per contest per round. It cannot be changed after you submit it. Totals stay hidden until the round's results are published.</p>
-    <label class="check"><input type="checkbox" id="rulesOk" required> I have read the <a href="/methodology/" target="_blank">voting methodology</a> and <a href="/terms/" target="_blank">terms</a>. I understand this is an unofficial activity, not an election or opinion poll.</label>
-    <div class="row"><button class="btn ghost" data-close>${esc(t('cancel'))}</button><button class="btn ${choice === 'in' ? 'lime' : 'hot'}" id="castBtn">Submit ballot</button></div>`, {
-    onOpen(d) {
-      d.querySelector('#castBtn').addEventListener('click', async ev => {
-        if (!d.querySelector('#rulesOk').checked) { toast('Please confirm you have read the rules.'); return; }
-        ev.target.disabled = true;
-        try {
-          await rpc('kiti_accept_terms', {}, { auth: true });
-          await rpc('kiti_cast_ballot', { p_round: round.id, p_aspirant: id, p_choice: choice }, { auth: true });
-          d.close(); toast('Ballot recorded.'); update();
-        } catch (e) { toast(e.message); ev.target.disabled = false; }
-      });
-    }
+async function castVote(round, seat, area, id, name, choice, btn) {
+  const send = async county => {
+    $$('#contestBody [data-vote]').forEach(x => x.disabled = true);
+    try {
+      await rpc('kiti_cast_vote', { p_round: round.id, p_aspirant: id, p_choice: choice, p_county: county || null });
+      toast(`${choice === 'in' ? t('voteIn') : t('voteOut')}: ${name} ✓`);
+    } catch (e) { toast(e.message); }
+    uncache(`contest:${seat}:${area}`); uncache(`mine:${round.id}`); uncache('live:');
+    update(); paintLive();
+  };
+  if (seat !== 'president') return send(null);
+  if (state.county) return send(state.county);
+  // President: ask which county the vote is from, so the map can show county results.
+  const A = AREAS.list.filter(x => x.level === 'county').map(x => [x.code, x.name]).sort((a, b) => a[1].localeCompare(b[1]));
+  sheet(`<p class="label">${icon(choice === 'in' ? 'arrow-up' : 'arrow-down', 'sm')} ${esc(choice === 'in' ? t('voteIn') : t('voteOut'))}: ${esc(name)}</p>
+    <h3>${esc(t('whichCounty'))}</h3>
+    <label><select id="voteCounty" class="field"><option value="">${esc(t('preferNot'))}</option>${A.map(([c, n]) => `<option value="${c}">${esc(n)}</option>`).join('')}</select></label>
+    <div class="row"><button class="btn ghost" data-close>${esc(t('cancel'))}</button><button class="btn ${choice === 'in' ? 'lime' : 'hot'}" id="castBtn">${esc(choice === 'in' ? t('voteIn') : t('voteOut'))}</button></div>`, {
+    onOpen(d) { d.querySelector('#castBtn').addEventListener('click', () => { const v = d.querySelector('#voteCounty').value; d.close(); send(v); }); }
   });
+}
+
+// ---------------------------------------------------------------- live results map (party colour of the leader)
+let liveTimer = null;
+async function paintLive() {
+  if (!map?.gMain) return;
+  const lvl = !state.county ? 'country' : !state.constituency ? 'county' : 'constituency';
+  const sel = $('#mapSeat'); if (sel) sel.disabled = lvl !== 'country';
+  const seat = lvl === 'country' ? (sel?.value || 'president') : lvl === 'county' ? 'mp' : null;
+  const paths = [...map.gMain.querySelectorAll('path[data-code]')];
+  paths.forEach(p => { p.style.fill = ''; p.style.fillOpacity = ''; p.classList.remove('led'); });
+  const legend = $('#liveLegend');
+  if (!seat) { if (legend) legend.innerHTML = ''; return; }
+  let res; try { res = await cached(`live:${seat}`, () => rpc('kiti_live_map', { p_seat: seat }), 30000); } catch { return; }
+  const areas = res?.areas || {}; const seen = new Map();
+  for (const p of paths) {
+    const key = lvl === 'country' ? p.dataset.code : 'C' + p.dataset.code; const r = areas[key];
+    if (!r || !r.total) continue;
+    p.style.fill = r.colour; p.style.fillOpacity = String(Math.min(1, 0.45 + (r.pct / 100) * 0.55)); p.classList.add('led');
+    const tt = p.querySelector('title'); if (tt) tt.textContent = `${areaName(lvl === 'country' ? key : key)} · ${r.name} (${r.party}) ${r.pct}% of ${r.total} Vote in`;
+    const k = r.party || '—'; const e = seen.get(k) || { colour: r.colour, logo: r.logo, n: 0 }; e.n++; seen.set(k, e);
+  }
+  if (legend) legend.innerHTML = seen.size
+    ? `<span class="small dim">${esc(t('leadingIn'))}:</span> ` + [...seen].sort((a, b) => b[1].n - a[1].n).map(([party, e]) => `<span class="lg"><i style="background:${esc(e.colour)}"></i>${e.logo ? `<img src="${esc(e.logo)}" alt="" width="16" height="16">` : ''}${esc(party)} ${e.n}</span>`).join('')
+    : `<span class="small dim">${esc(t('noVotesYet'))}</span>`;
+}
+function startLive() {
+  clearInterval(liveTimer);
+  liveTimer = setInterval(() => { if (document.visibilityState === 'visible') { uncache('live:'); uncache('contest:'); paintLive(); renderContest(); } }, 45000);
 }
 
 function renderResults(contest) {
@@ -387,6 +425,8 @@ async function main() {
   $$('#countyTabs .chip').forEach(c => c.addEventListener('click', () => chooseSeat(c.dataset.seat)));
   $('#joinBtn').addEventListener('click', () => openNominate({ seat: state.seat, area: contestArea() }));
   $('#shareBtn').addEventListener('click', share);
+  startLive();
+  $('#mapSeat')?.addEventListener('change', paintLive);
   $('#reportBtn').addEventListener('click', () => openReport({ targetType: 'area', targetRef: contestArea() || 'KE', title: $('#contestTitle').textContent }));
   initSearch();
   update({ redraw: true });
