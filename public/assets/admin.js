@@ -1,4 +1,4 @@
-import { initShell, $, $$, esc, fmt, rpc, supa, currentUser, openSignIn, toast, icon } from './common.js';
+import { initShell, $, $$, esc, fmt, rpc, supa, currentUser, toast, icon } from './common.js';
 import { CONFIG } from './config.js';
 
 // Resize an image file to a square WebP (centred, slightly top-weighted for portraits) and return base64.
@@ -26,18 +26,62 @@ let roles = [];
 const can = r => roles.includes('admin') || roles.includes(r);
 const call = (fn, args = {}) => rpc(fn, args, { auth: true });
 
+let recovering = /type=recovery/.test(location.hash); let listening = false;
+
+function loginForm(client) {
+  root.innerHTML = `<div class="card login-card"><div class="card-b">
+    <h2>${icon('log-in')} Admin login</h2>
+    <form id="lf" style="display:grid;gap:10px;margin-top:10px">
+      <label>Email <input class="field" type="email" name="email" required autocomplete="username"></label>
+      <label>Password <input class="field" type="password" name="password" required autocomplete="current-password" minlength="6"></label>
+      <button class="btn lime">Log in</button>
+    </form>
+    <p class="small" style="margin-top:12px"><button class="link" id="forgot" type="button">Forgot or set password</button></p>
+  </div></div>`;
+  $('#lf').onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target); const b = e.submitter; b.disabled = true;
+    const { error } = await client.auth.signInWithPassword({ email: f.get('email'), password: f.get('password') });
+    if (error) { toast(error.message === 'Invalid login credentials' ? 'Wrong email or password.' : error.message); b.disabled = false; return; }
+    boot();
+  };
+  $('#forgot').onclick = async () => {
+    const email = $('#lf').email.value || prompt('Your admin email'); if (!email) return;
+    const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/admin/` });
+    toast(error ? error.message : 'If that email has an admin account, a reset link is on its way.');
+  };
+}
+
+function setPasswordForm(client) {
+  root.innerHTML = `<div class="card login-card"><div class="card-b"><h2>Set a new password</h2>
+    <form id="pf" style="display:grid;gap:10px;margin-top:10px">
+      <label>New password <input class="field" type="password" name="p1" required minlength="10" autocomplete="new-password"></label>
+      <label>Repeat it <input class="field" type="password" name="p2" required minlength="10" autocomplete="new-password"></label>
+      <button class="btn lime">Save password</button></form></div></div>`;
+  $('#pf').onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target);
+    if (f.get('p1') !== f.get('p2')) { toast('The passwords do not match.'); return; }
+    const { error } = await client.auth.updateUser({ password: f.get('p1') });
+    if (error) { toast(error.message); return; }
+    recovering = false; history.replaceState(null, '', '/admin/'); toast('Password saved.'); boot();
+  };
+}
+
 async function boot() {
-  const client = await supa(); await client.auth.getSession();
+  const client = await supa();
+  if (!listening) { listening = true; client.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') { recovering = true; setPasswordForm(client); } }); }
+  await client.auth.getSession();
   const user = await currentUser();
-  if (!user) { root.innerHTML = `<p>Staff sign-in required.</p><button class="btn lime" id="si">${icon('log-in')}Sign in</button>`; $('#si').onclick = () => openSignIn('Staff sign-in'); return; }
+  if (recovering) return setPasswordForm(client);
+  if (!user) return loginForm(client);
   const me = await call('kiti_me'); roles = me?.roles || [];
-  if (!roles.length) { root.innerHTML = '<p>This account has no staff role. An administrator must grant one.</p>'; return; }
+  if (!roles.length) { root.innerHTML = '<p>This account has no admin access.</p><button class="btn" id="lo2">Log out</button>'; $('#lo2').onclick = async () => { await client.auth.signOut(); boot(); }; return; }
   const tabs = [['overview', 'Overview'], ['settings', 'Settings', 'admin'], ['aspirants', 'Aspirants', 'moderator'], ['contests', 'Contests & rounds', 'moderator'], ['leaders', 'Leaders', 'data_editor'], ['parties', 'Party logos', 'data_editor'], ['nominations', 'Nominations', 'moderator'], ['reports', 'Reports', 'moderator'], ['import', 'Import report', 'data_editor'], ['audit', 'Audit log', 'admin'], ['roles', 'Roles', 'admin']]
     .filter(t => !t[2] || can(t[2]) || (t[0] === 'reports' && can('data_editor')));
-  root.innerHTML = `<p class="small dim">Signed in as ${esc(user.email)} · roles: ${roles.map(esc).join(', ')}. Every action is checked on the server and written to the audit log. Ballots and published results cannot be edited.</p>
+  root.innerHTML = `<p class="small dim">Signed in as ${esc(user.email)} · roles: ${roles.map(esc).join(', ')} · <button class="link" id="logout" type="button">Log out</button></p>
     <div class="admin-tabs" role="tablist">${tabs.map(([id, l], i) => `<button class="chip" role="tab" data-tab="${id}" aria-pressed="${i === 0}">${esc(l)}</button>`).join('')}</div>
     <div id="pane" class="card" style="margin-top:12px"><div class="card-b" id="paneBody"></div></div>`;
   $$('[data-tab]').forEach(b => b.onclick = () => { $$('[data-tab]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); show(b.dataset.tab); });
+  $('#logout').onclick = async () => { await client.auth.signOut(); boot(); };
   show(tabs[0][0]);
 }
 const body = () => $('#paneBody');

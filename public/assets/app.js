@@ -355,7 +355,7 @@ async function openJoin() {
     return;
   }
   const user = await currentUser();
-  if (!user) { openSignIn('Sign in with a verified email to create an aspirant profile.'); return; }
+  if (!user) { openNominate({}); return; }
   const contest = area ? await rpc('kiti_contest', { p_seat: state.seat, p_area: area }) : null;
   if (!contest?.contest || contest.contest.status !== 'registration') {
     sheet(`<h3>${esc(t('join'))}</h3><p>${esc(where)} is not accepting aspirants right now.</p><div class="row"><button class="btn" data-close>${esc(t('close'))}</button></div>`); return;

@@ -192,39 +192,35 @@ export function openReport({ targetType = 'site', targetRef = location.pathname,
   });
 }
 
-export async function openSignIn(reason = '') {
-  sheet(`
-    <p class="label">${icon('log-in', 'sm')} account</p>
-    <h3>${esc(t('signIn'))}</h3>
-    ${reason ? `<p>${esc(reason)}</p>` : ''}
-    <p>Browsing is open to everyone. You need a verified account to take part in rounds or to manage an aspirant profile. A verified email shows you control that address. It does not prove citizenship or voter registration.</p>
-    <form id="otpForm" style="display:grid;gap:10px">
-      <label>Email address <input type="email" name="email" required autocomplete="email"></label>
-      <button class="btn lime">Email me a sign-in link</button>
-    </form>
-    ${CONFIG.GOOGLE_SIGN_IN ? `<button class="btn" id="googleBtn">Continue with Google</button>` : ''}
-    <p class="small dim">By signing in you agree to the <a href="/terms/">terms</a> and <a href="/privacy/">privacy policy</a>.</p>
+export function openMenu() {
+  const L = document.documentElement.lang === 'sw';
+  sheet(`<p class="label">${icon('menu', 'sm')} menu</p>
+    <nav class="menu-grid" aria-label="All pages">
+      <a href="/">${icon('home')}<span>${esc(t('tabVote'))}</span></a>
+      <a href="/results/">${icon('trophy')}<span>${esc(t('tabResults'))}</span></a>
+      <a href="/leaders/">${icon('users')}<span>${esc(t('tabLeaders'))}</span></a>
+      <a href="/parties/">${icon('flag')}<span>Parties</span></a>
+      <a href="/counties/">${icon('map')}<span>Counties</span></a>
+      <a href="/contests/president/">${icon('landmark')}<span>Simulator</span></a>
+      <button type="button" data-m="nominate">${icon('user-plus')}<span>${esc(t('join'))}</span></button>
+      <button type="button" data-m="support">${icon('hand-heart')}<span>${esc(t('support'))}</span></button>
+      <a href="/contact/">${icon('external-link')}<span>Contact us</span></a>
+      <a href="/methodology/">${icon('info')}<span>How it works</span></a>
+      <button type="button" data-m="lang">${icon('languages')}<span>${L ? 'English' : 'Kiswahili'}</span></button>
+      <button type="button" data-m="theme">${icon('moon')}<span>Light / dark</span></button>
+    </nav>
     <div class="row"><button class="btn ghost" data-close>${esc(t('close'))}</button></div>`, {
     onOpen(d) {
-      d.querySelector('#otpForm').addEventListener('submit', async e => {
-        e.preventDefault(); const btn = e.submitter; btn.disabled = true;
-        try {
-          const client = await supa();
-          const { error } = await client.auth.signInWithOtp({ email: new FormData(e.target).get('email'), options: { emailRedirectTo: `${location.origin}/account/` } });
-          if (error) throw error;
-          d.querySelector('.sheet').innerHTML = `<h3>Check your email</h3><p>We sent you a sign-in link. Open it on this device to continue.</p><div class="row"><button class="btn" data-close>${esc(t('close'))}</button></div>`;
-          d.querySelector('[data-close]').addEventListener('click', () => d.close());
-        } catch (err) { toast(err.message || 'Could not send the link'); btn.disabled = false; }
-      });
-      d.querySelector('#googleBtn')?.addEventListener('click', async () => {
-        const client = await supa();
-        await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${location.origin}/account/` } });
-      });
+      d.querySelector('[data-m="nominate"]').onclick = () => { d.close(); document.getElementById('joinBtn')?.click(); };
+      d.querySelector('[data-m="support"]').onclick = () => { d.close(); openSupport(); };
+      d.querySelector('[data-m="lang"]').onclick = () => { d.close(); document.getElementById('langBtn')?.click(); };
+      d.querySelector('[data-m="theme"]').onclick = () => { d.close(); document.getElementById('themeBtn')?.click(); };
     }
   });
 }
 
-
+// Staff only: email + password sign-in lives on /admin/. Public pages need no account.
+export async function openSignIn() { location.href = '/admin/'; }
 // ---------------------------------------------------------------- nominate an aspirant (emailed to the site owner)
 const SEATS_L = [['president', 'President', 'country'], ['governor', 'Governor', 'county'], ['senator', 'Senator', 'county'], ['woman_rep', 'Woman Representative', 'county'], ['mp', 'Member of Parliament', 'constituency'], ['mca', 'Member of County Assembly', 'ward']];
 let areasP = null;
@@ -291,6 +287,8 @@ export function initShell({ onLang } = {}) {
   initLang(onLang);
   initStats();
   $('#supportBtn')?.addEventListener('click', openSupport);
+  $('#tabMore')?.addEventListener('click', openMenu);
+  $('#tabNominate')?.addEventListener('click', () => $('#joinBtn')?.click());
   if (!document.body.dataset.ownJoin) $('#joinBtn')?.addEventListener('click', () => openNominate(window.KITI_NOMINATE || {}));
   $$('[data-report]').forEach(b => b.addEventListener('click', () => openReport({ targetType: b.dataset.reportType || 'site', targetRef: b.dataset.report, title: b.dataset.reportTitle || '' })));
 }
