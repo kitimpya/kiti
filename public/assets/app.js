@@ -181,10 +181,13 @@ function personRow(p, { contestant = false, voting = null } = {}) {
       <span class="livepct"><b>${r.pct.toFixed(1)}%</b> · ${fmt(r.in)} in · ${fmt(r.out)} out${lead ? ` <span class="badge lead" style="--c:${esc(p.party_colour || '#8d84a0')}">${esc(t('leading'))}</span>` : ''}</span>`;
   }
   if (contestant && voting) {
-    const mine = voting.mine; const dis = !voting.enabled || !!mine;
+    const choices = voting.mine?.votes ?? (voting.mine ? [voting.mine] : []);
+    const selected = choices.find(v => v.aspirant_id === p.id)?.choice;
+    const dis = !voting.enabled || !!selected;
+    const hasSupport = choices.some(v => v.choice === 'in');
     votes = `<div class="votes" role="group" aria-label="${esc(p.name)}">
-      <button class="btn sm vote in" data-vote="in" data-id="${esc(p.id)}" data-name="${esc(p.name)}" ${dis ? 'disabled' : ''} aria-pressed="${mine?.aspirant_id === p.id && mine?.choice === 'in'}">${icon('arrow-up')}${esc(t('voteIn'))}</button>
-      <button class="btn sm vote out" data-vote="out" data-id="${esc(p.id)}" data-name="${esc(p.name)}" ${dis ? 'disabled' : ''} aria-pressed="${mine?.aspirant_id === p.id && mine?.choice === 'out'}">${icon('arrow-down')}${esc(t('voteOut'))}</button>
+      <button class="btn sm vote in" data-vote="in" data-id="${esc(p.id)}" data-name="${esc(p.name)}" ${dis || hasSupport ? 'disabled' : ''} aria-pressed="${selected === 'in'}">${icon('arrow-up')}${esc(t('voteIn'))}</button>
+      <button class="btn sm vote out" data-vote="out" data-id="${esc(p.id)}" data-name="${esc(p.name)}" ${dis ? 'disabled' : ''} aria-pressed="${selected === 'out'}">${icon('arrow-down')}${esc(t('voteOut'))}</button>
     </div>`;
   }
   return `<li class="person">
@@ -274,7 +277,13 @@ async function renderContest() {
     + `</ul>`;
   if (entries.length) {
     if (!votingEnabled) html += `<p class="feedback dim">${icon('info', 'sm')} ${esc(t('votingOff'))}</p>`;
-    else if (mine) html += `<p class="feedback">${icon('check', 'sm')} ${esc(t('youVoted'))} ${esc(mine.choice === 'in' ? t('voteIn') : t('voteOut'))}: ${esc((entries.find(e => e.id === mine.aspirant_id) || {}).name || '')}. ${esc(t('newRound'))}</p>`;
+    else if (mine) {
+      const recorded = (mine.votes ?? [mine]).map(v => {
+        const name = entries.find(e => e.id === v.aspirant_id)?.name;
+        return name && esc(t(v.choice === 'in' ? 'voteIn' : 'voteOut')) + ': ' + esc(name);
+      }).filter(Boolean);
+      html += `<p class="feedback">${icon('check', 'sm')} ${esc(t('youVoted'))} · ${recorded.join(' · ')}<br>${esc(t('voteHow'))}</p>`;
+    }
     else if (round?.is_open) html += `<p class="feedback dim">${icon('info', 'sm')} ${esc(t('voteHow'))}</p>`;
   }
   body.innerHTML = html;
