@@ -335,3 +335,10 @@ export function initShell({ onLang } = {}) {
   $$('[data-report]').forEach(b => b.addEventListener('click', () => openReport({ targetType: b.dataset.reportType || 'site', targetRef: b.dataset.report, title: b.dataset.reportTitle || '' })));
 }
 export { icon, t };
+
+document.addEventListener('click', async event => {
+  const button = event.target.closest('[data-jpg]');
+  if (!button || button.disabled) return;
+  try { await (await import('./download.js')).download(button); }
+  catch { toast('JPG download failed. Check your connection and try again.'); }
+});

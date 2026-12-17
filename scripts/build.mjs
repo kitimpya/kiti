@@ -187,6 +187,7 @@ function homePage() {
     <div class="clock"><small id="clockLabel">next daily reveal</small><strong id="clock" class="tnum">…</strong><small id="clockTz">Nairobi time</small></div>
     <div class="card-b" id="contestBody"><p class="dim">Loading…</p></div>
     <div class="card-f actions">
+      <button class="btn sm lime" type="button" data-jpg="race">Download JPG</button>
       <button class="btn sm ghost" id="shareBtn" type="button">${icon('share-2', 'sm')}<span data-i18n="share">Share</span></button>
       <button class="btn sm ghost" id="reportBtn" type="button">${icon('flag', 'sm')}<span data-i18n="report">Report or correct</span></button>
       <a class="btn sm ghost" href="/methodology/">${icon('info', 'sm')}<span data-i18n="how">How it works</span></a>
@@ -198,6 +199,7 @@ function homePage() {
     <div class="live-h"><h2><span class="livetag"><i></i></span><span data-i18n="liveVotes">Live votes</span></h2>
       <div class="live-tot"><span class="lt in" title="Vote in today">↑ <b id="inCount">0</b></span><span class="lt out" title="Vote out today">↓ <b id="outCount">0</b></span></div></div>
     <p class="small dim" id="liveScope" style="margin:2px 0 8px">Across Kenya</p><div id="liveList"></div>
+    <button class="btn sm ghost" type="button" style="margin-top:14px" data-jpg="live-votes">Download JPG</button>
   </div>
 </section>
 <section class="solo">
@@ -218,6 +220,7 @@ function areaSections({ cfg, childrenTitle, childrenHtml }) {
     <div class="live-h"><h2><span class="livetag"><i></i></span><span data-i18n="liveVotes">Live votes</span></h2>
       <div class="live-tot"><span class="lt in" title="Vote in today">↑ <b id="inCount">0</b></span><span class="lt out" title="Vote out today">↓ <b id="outCount">0</b></span></div></div>
     <div id="liveList"></div>
+    <button class="btn sm ghost" type="button" style="margin-top:14px" data-jpg="live-votes">Download JPG</button>
   </div>
 </section>
 ${childrenHtml ? `<h2 class="sub-h">${esc(childrenTitle)}</h2>${childrenHtml}` : ''}`;
@@ -376,7 +379,7 @@ ${preset.length === 2 ? `<p class="label">hypothetical match-up: ${esc(preset[0]
 function staticPages() {
   for (const p of LEGAL) {
     const items = [['/', 'Home'], [p.path, p.title]];
-    const body = `${crumbs(items)}<section class="page"><p class="label">${esc(p.label || 'kiti.co.ke')}</p><h1>${esc(p.title)}</h1><div class="prose">${p.html}</div></section>`;
+    const body = p.path === '/results/' ? `${crumbs(items)}<section class="results-page"><header class="result-hero"><p class="label">${esc(p.label)}</p><h1>${esc(p.title)}</h1>${p.html.split('<div id="resultsRoot">')[0]}</header><div id="resultsRoot"><p role="status">Loading…</p></div></section>` : `${crumbs(items)}<section class="page"><p class="label">${esc(p.label || 'kiti.co.ke')}</p><h1>${esc(p.title)}</h1><div class="prose">${p.html}</div></section>`;
     add(p.path, layout({ title: p.title, description: p.description, pathname: p.path, body, noindex: !!p.noindex, script: p.script || '/assets/page.js', current: p.path }), p.priority ?? 0.3, !p.noindex);
   }
 }
