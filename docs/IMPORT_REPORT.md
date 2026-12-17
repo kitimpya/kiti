@@ -71,7 +71,7 @@ No record has been independently verified against official sources (`verified_at
 
 ## Update, 17 December 2026
 
-**Owner changes.** `kitikenya254@gmail.com` is the super admin (it holds every role; a trigger stops anyone removing it, and staff cannot grant `super_admin`). The Equitable Party (cert 100) was removed; it had no references. The Mwananchi Party (TMP) and Linda Mwananchi Movement (LMM) were added with the logos the owner supplied. They are marked `owner_added` and the site says they are not on the ORPP registers dated September and November 2026. The owner's DCP image is now the logo for certificate 103.
+**Owner changes.** `datakip3@gmail.com` is the super admin (changed 17 Dec 2026 from kitikenya254@gmail.com, which no longer has any admin role; a trigger stops anyone removing the last super admin, and staff cannot grant `super_admin`). The Equitable Party (cert 100) was removed; it had no references. The Mwananchi Party (TMP) and Linda Mwananchi Movement (LMM) were added with the logos the owner supplied. They are marked `owner_added` and the site says they are not on the ORPP registers dated September and November 2026. The owner's DCP image is now the logo for certificate 103.
 
 **Registered voters.** `electoral_areas.registered_voters_2022` comes from IEBC's 2022 *Registered Voters per County Assembly Ward*, summed up to constituencies, counties and the national total (22,091,253). Two wards have no figure in the file.
 
