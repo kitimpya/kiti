@@ -1,4 +1,4 @@
-import { uncache, $, $$, esc, initials, fmt, rpc, cached, settings, toast, sheet, openSignIn, openReport, openNominate, currentUser, initShell, icon, t } from './common.js';
+import { PERSON_ICON, uncache, $, $$, esc, initials, fmt, rpc, cached, settings, toast, sheet, openSignIn, openReport, openNominate, currentUser, initShell, icon, t } from './common.js';
 import { KenyaMap, loadCounties, loadConstituencies, loadWards } from './map.js';
 
 const SEATS = [
@@ -185,7 +185,7 @@ function personRow(p, { contestant = false, voting = null } = {}) {
     </div>`;
   }
   return `<li class="person">
-    <div class="avatar">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : esc(initials(p.name))}</div>
+    <div class="avatar ${p.photo ? '' : 'noimg'}">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : PERSON_ICON}</div>
     <div class="who">${link}<small>${logo}${esc(p.party || 'Party not recorded')}${badges}</small>${bar}</div>${votes}</li>`;
 }
 
@@ -244,14 +244,6 @@ async function renderContest() {
   let html = '';
   const office = OFFICE_FOR_SEAT[seat];
   const entries = c ? contest.entries.slice().sort((x, y) => (y.verification === 'incumbent') - (x.verification === 'incumbent')) : [];
-  const contesting = new Set(entries.map(e => e.leader_slug).filter(Boolean));
-  const holders = (info?.officeholders || []).filter(p => p.office === office && !contesting.has(p.slug));
-  if (holders.length || !entries.some(e => e.verification === 'incumbent')) {
-    html += `<p class="sect-title">${esc(t('officeholder'))}</p>`;
-    html += holders.length ? `<ul class="people">${holders.map(p => personRow(p)).join('')}</ul>`
-      : `<p class="small dim">${esc(seat === 'mca' ? 'MCA records have not been imported yet.' : t('noOfficeholder'))}</p>`;
-  }
-
   let mine = null;
   if (entries.length && round?.is_open) { try { mine = await cached(`mine:${round.id}`, () => rpc('kiti_my_vote', { p_round: round.id }), 30000); } catch {} }
   if (token !== renderToken) return;
@@ -339,7 +331,7 @@ function renderResults(contest) {
     if (x.eliminated) outRows.push({ ...x, round: r.number });
   }
   inRows.sort((a, b) => b.round - a.round || b.votes_in - a.votes_in);
-  const row = (x, mode) => `<li class="person"><div class="avatar">${x.photo ? `<img src="${esc(x.photo)}" alt="" loading="lazy">` : esc(initials(x.name))}</div>
+  const row = (x, mode) => `<li class="person"><div class="avatar ${x.photo ? '' : 'noimg'}">${x.photo ? `<img src="${esc(x.photo)}" alt="" loading="lazy">` : PERSON_ICON}</div>
     <div class="who"><strong>${esc(x.name)}</strong><small>${x.party_logo ? `<img class="plogo" src="${esc(x.party_logo)}" alt="" loading="lazy">` : ''}${esc(x.party || '')}
     · round ${x.round} · ${mode === 'in' ? `${fmt(x.votes_in)} ${esc(t('supportTotal'))}` : `${fmt(x.votes_out)} vote out / ${fmt(x.votes_in)} vote in`}</small></div></li>`;
   $('#inCount').textContent = String(inRows.length); $('#outCount').textContent = String(outRows.length);

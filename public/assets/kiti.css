@@ -385,3 +385,9 @@ pre.code { background: var(--bg); border: var(--b) solid var(--line-2); border-r
 .solo { margin-top: 16px; }
 .foot nav .link { font: inherit; font-weight: 600; color: var(--soft); text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; }
 .foot nav .link:hover { text-decoration: underline; }
+/* default person icon (no photo yet) */
+.avatar.noimg { background: var(--tint); color: var(--lime-d); padding: 0; overflow: hidden; display: grid; place-items: end center; }
+.avatar.noimg .ph-icon { width: 86%; height: 86%; fill: currentColor; opacity: .9; }
+:root[data-theme="light"] .avatar.noimg { color: var(--acc); }
+/* centred hero */
+.hero { justify-items: center; text-align: center; }

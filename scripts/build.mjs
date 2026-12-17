@@ -119,7 +119,8 @@ ${body}
 const crumbs = items => `<nav class="breadcrumb" aria-label="Breadcrumb"><ol>${items.map(([h, l], i) => `<li>${i === items.length - 1 ? `<span aria-current="page">${esc(l)}</span>` : `<a href="${h}">${esc(l)}</a>`}</li>`).join('')}</ol></nav>`;
 const crumbLd = items => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map(([h, l], i) => ({ '@type': 'ListItem', position: i + 1, name: l, item: SITE + h })) });
 
-const avatar = (p, size = '') => p.photo ? `<span class="avatar photo ${size}" aria-hidden="true"><img src="${esc(p.photo)}" alt="" width="88" height="88" loading="lazy"></span>` : `<span class="avatar ${size}" aria-hidden="true">${esc(initials(p.name))}</span>`;
+const PERSON_ICON = '<svg class="ph-icon" viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="37" r="17"/><path d="M15 92c2-20 16-32 33-32s31 12 33 32z"/></svg>';
+const avatar = (p, size = '') => p.photo ? `<span class="avatar photo ${size}" aria-hidden="true"><img src="${esc(p.photo)}" alt="" width="88" height="88" loading="lazy"></span>` : `<span class="avatar noimg ${size}" aria-hidden="true">${PERSON_ICON}</span>`;
 function personCard(p) {
   return `<li><a href="/leaders/${esc(p.slug)}/">${avatar(p)}<span>${esc(p.name)}<small>${esc(OFFICE[p.office] || p.office)}${p.party ? ` · ${p.party_logo ? `<img class="plogo" src="${esc(p.party_logo)}" alt="" width="16" height="16" loading="lazy">` : ''}${esc(p.party)}` : ''}${p.under_review ? ' · under review' : ''}</small></span></a></li>`;
 }
@@ -282,7 +283,7 @@ function leaderPages(directory) {
     const status = CLASS[p.record_class] || p.record_class;
     const body = `${crumbs(items)}
 <section class="page">
-  <div class="profile-head">${p.photo ? `<span class="avatar photo" aria-hidden="true"><img src="${esc(p.photo)}" alt="" width="88" height="88"></span>` : `<div class="avatar" aria-hidden="true">${esc(initials(p.name))}</div>`}
+  <div class="profile-head">${p.photo ? `<span class="avatar photo" aria-hidden="true"><img src="${esc(p.photo)}" alt="" width="88" height="88"></span>` : `<div class="avatar noimg" aria-hidden="true">${PERSON_ICON}</div>`}
     <div><p class="label">${esc(status)}</p><h1>${esc(p.name)}</h1><p class="dim" style="margin-top:6px">${esc(OFFICE[p.office] || p.office)}${where ? ' · ' + esc(where) : ''}</p></div></div>
   ${p.under_review ? `<p class="notice">${icon('info', 'sm')}<span>Part of this record conflicts with another record in our source file and is under review. Please treat it with caution.</span></p>` : ''}
   <table class="facts-table"><tbody>

@@ -46,6 +46,7 @@ export async function rpc(name, args = {}, { auth = false } = {}) {
   return r.json();
 }
 const cache = new Map();
+export const PERSON_ICON = '<svg class="ph-icon" viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="37" r="17"/><path d="M15 92c2-20 16-32 33-32s31 12 33 32z"/></svg>';
 export function uncache(prefix) { for (const k of [...cache.keys()]) if (k.startsWith(prefix)) cache.delete(k); }
 export function cached(key, fn, ttl = 60000) {
   const hit = cache.get(key);
