@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createHash } from 'node:crypto';
 // KITI.CO.KE static site builder. No dependencies: Node 18+.
 // - Copies /public to /dist
 // - Fetches public data from Supabase's read-only RPC API (or uses --fixtures <dir>)
@@ -54,6 +55,9 @@ const ICONS = JSON.parse(iconsSrc.match(/export const ICONS = (\{.*\});/)[1]);
 const icon = (n, c = '') => `<svg class="i ${c}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[n] || ''}</svg>`;
 
 // ---------------------------------------------------------------- layout
+const THEME_INIT = "try{var t=localStorage.getItem('kiti-theme');if(!t){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.dataset.theme=t}catch(e){}";
+const THEME_HASH = createHash('sha256').update(THEME_INIT).digest('base64');
+
 function layout({ title, description, pathname, body, jsonld = [], noindex = false, ogImage = '/media/og-default.png', script = '/assets/page.js', current = '' }) {
   const canonical = SITE + pathname;
   const fullTitle = pathname === '/' ? title : `${title} · KITI.CO.KE`;
@@ -91,7 +95,7 @@ ${[script, ...['common', 'config', 'i18n', 'icons', ...(script === '/assets/app.
 ${script === '/assets/app.js' ? '<link rel="preload" href="/data/counties.topojson" as="fetch" crossorigin>' : ''}
 <link rel="preload" href="/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/kiti.css?v=${ASSET_V}">
-<script>try{var t=localStorage.getItem('kiti-theme');if(!t){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>${THEME_INIT}</script>
 ${jsonld.map(j => `<script type="application/ld+json">${JSON.stringify(j).replace(/</g, '\\u003c')}</script>`).join('\n')}
 </head>
 <body>
@@ -115,7 +119,7 @@ ${body}
 <footer class="foot">
   <div class="wrap">
     <nav aria-label="Footer">
-      <button class="link" id="supportBtnFoot" type="button" onclick="document.getElementById('supportBtn').click()">Support us</button>
+      <button class="link" id="supportBtnFoot" type="button">Support us</button>
       <a href="/contact/">Contact us</a>
     </nav>
     <p>© ${new Date().getFullYear()} KITI.CO.KE · <i>Kiti ni ya nani? Every seat matters.</i></p>
@@ -390,7 +394,7 @@ function contestPages(directory) {
         .map(p => ({ name: p.name.replace(/^(\S+) .* (\S+)$/, '$1 $2'), slug: p.slug, party: p.party || '', logo: p.party_logo || '', photo: p.photo || '', color: PARTY_COLOUR[p.party] || '' }));
       const cfg = { president: true, code: 'KE', name: 'Kenya', seats: ['president'], preset };
       const body = `${crumbs([['/', 'Home'], ['/contests/', 'Contests'], ['/contests/president/', 'President']])}<section class="page"><p class="label">simulation · 47 counties</p><h1>Presidential race simulator</h1>
-<script type="application/json" id="areaData">${JSON.stringify(cfg)}</script>
+<script type="application/json" id="areaData">${JSON.stringify(cfg).replace(/</g, '\\u003c')}</script>
 ${preset.length === 2 ? `<p class="label">hypothetical match-up: ${esc(preset[0].name)} vs ${esc(preset[1].name)}</p>` : ''}<p class="prose">Build your own scenario: click counties to assign them to a candidate and choose how strongly. The tally applies the constitutional test for a first-round win. This is a simulation using 2022 registered voters, not a poll, prediction or result.</p>
 <div class="actions"><a class="btn lime" href="/#seat=president">${icon('map')}KITI President contest</a></div>
 <article class="card"><div class="mapbox"><svg id="presMap" role="group" aria-label="Simulation map of Kenya's 47 counties"></svg></div><div class="card-b" id="simRoot"><p class="dim">Loading…</p></div></article></section>`;
@@ -425,7 +429,6 @@ async function copyDir(src, dst) {
 // even though the host tells browsers to cache /assets/ for hours.
 let ASSET_V = 'dev';
 async function versionAssets() {
-  const { createHash } = await import('node:crypto');
   const dir = path.join(OUT, 'assets'); const files = (await fs.readdir(dir)).sort();
   const h = createHash('sha1');
   for (const f of files) h.update(f).update(await fs.readFile(path.join(dir, f)));
@@ -474,7 +477,7 @@ async function main() {
   await fs.writeFile(path.join(OUT, 'sitemap.xml'), xml('sitemapindex', index));
   await fs.writeFile(path.join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /account/\n\nSitemap: ${SITE}/sitemap.xml\n`);
   await fs.writeFile(path.join(OUT, 'site.webmanifest'), JSON.stringify({ name: 'KITI.CO.KE', short_name: 'KITI', start_url: '/', display: 'standalone', background_color: '#f3eee3', theme_color: '#f3eee3', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }] }));
-  const csp = [`default-src 'self'`, `script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data: https:`, `font-src 'self'`, `connect-src 'self' ${SB_URL} ${SB_URL.replace('https', 'wss')} https://cdn.jsdelivr.net`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`].join('; ');
+  const csp = [`default-src 'self'`, `script-src 'self' 'sha256-${THEME_HASH}' https://cdn.jsdelivr.net/npm/`, `script-src-attr 'none'`, `object-src 'none'`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data: https:`, `font-src 'self'`, `connect-src 'self' ${SB_URL} ${SB_URL.replace('https', 'wss')} https://cdn.jsdelivr.net`, `frame-ancestors 'none'`, `base-uri 'none'`, `form-action 'self'`].join('; ');
   await fs.writeFile(path.join(OUT, '_headers'), `/*\n  Content-Security-Policy: ${csp}\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()\n  Strict-Transport-Security: max-age=31536000; includeSubDomains\n  X-Frame-Options: DENY\n\n/assets/*\n  Cache-Control: public, max-age=3600, must-revalidate\n/fonts/*\n  Cache-Control: public, max-age=31536000, immutable\n/data/*\n  Cache-Control: public, max-age=86400\n/media/*\n  Cache-Control: public, max-age=604800\n/admin/*\n  X-Robots-Tag: noindex, nofollow\n/account/*\n  X-Robots-Tag: noindex, nofollow\n`);
   await fs.writeFile(path.join(OUT, '_redirects'), `/counties/:slug /counties/:slug/ 301\n/constituencies/:slug /constituencies/:slug/ 301\n/leaders/:slug /leaders/:slug/ 301\n/parties/:slug /parties/:slug/ 301\n/contests/mp /contests/member-of-parliament/ 301\n/contests/woman-rep /contests/woman-representative/ 301\n`);
   console.log(`built ${pagesOut.length} pages, ${urls.length} in sitemap → dist/`);

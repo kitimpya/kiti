@@ -343,6 +343,7 @@ export function initShell({ onLang } = {}) {
   initLang(onLang);
   initStats();
   $('#supportBtn')?.addEventListener('click', openSupport);
+  $('#supportBtnFoot')?.addEventListener('click', openSupport);
   $('#tabMore')?.addEventListener('click', openMenu);
   renderPromo();
   $('#tabNominate')?.addEventListener('click', () => $('#joinBtn')?.click());
