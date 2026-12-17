@@ -25,6 +25,7 @@ export async function download(button) {
   button.textContent = 'Preparing…';
   try {
     copy.querySelectorAll('[data-jpg],.card-f,.feedback,[data-export-skip],.slot').forEach(el => el.remove());
+    copy.querySelectorAll('[data-candidate]').forEach(row => row.hidden = false);
     copy.querySelectorAll('[data-vote]').forEach(el => el.setAttribute('aria-pressed','false'));
     copy.querySelectorAll('img').forEach(img => { img.loading = 'eager'; });
     const footer = document.createElement('div');
