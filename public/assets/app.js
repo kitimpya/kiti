@@ -221,7 +221,50 @@ function startClock(target, label) {
   tick(); clockTimer = setInterval(tick, 1000);
 }
 
+function mapLeaders(entries, rows, sw) {
+  const counts = new Map(rows.map(r => [r.aspirant_id, Number(r.in) || 0]));
+  const total = [...counts.values()].reduce((sum, n) => sum + n, 0);
+  if (!total || entries.length < 2) return '';
+  const ranked = entries.map(p => ({ p, votes: counts.get(p.id) || 0 }))
+    .sort((a, b) => b.votes - a.votes);
+  const [first, second] = ranked;
+  if (!first.votes) return '';
+  const tie = first.votes === second.votes;
+  const colors = ['#2563cb', '#d23239'];
+  const share = item => 100 * item.votes / total;
+  const cards = [first, second].map(({ p, votes }, i) => {
+    const tied = tie || (i && ranked[2]?.votes === votes);
+    const label = tied ? (sw ? 'Sare' : 'Tied') : i ? (sw ? 'Pili' : '2nd') : t('leading');
+    const photo = p.photo ? `<img src="${esc(p.photo)}" alt="" style="width:100%;height:100%;object-fit:cover">` : esc(initials(p.name));
+    return `<div style="display:flex;flex-direction:${i ? 'row-reverse' : 'row'};align-items:center;gap:6px;text-align:${i ? 'right' : 'left'};min-width:0">
+      <span style="display:grid;place-items:center;flex:none;width:clamp(32px,9vw,52px);aspect-ratio:1;border-radius:50%;overflow:hidden;border:2px solid ${colors[i]}">${photo}</span>
+      <div style="min-width:0;font-size:12px"><small>${esc(label)}</small>
+        <strong style="display:block;overflow-wrap:anywhere">${esc(p.name)}</strong>
+        <b style="display:block;font-size:18px">${share(ranked[i]).toFixed(1)}%</b>
+        ${fmt(votes)} ${sw ? 'kura' : votes === 1 ? 'vote' : 'votes'}
+      </div></div>`;
+  });
+  const rest = total - first.votes - second.votes;
+  return `<div style="padding:10px 12px">
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${cards.join('')}</div>
+    <div aria-hidden="true" style="display:flex;justify-content:space-between;background:#a3a7b0;height:10px;border-radius:8px;overflow:hidden;margin-top:8px">
+      <span style="width:${share(first)}%;background:${colors[0]}"></span>
+      <span style="width:${share(second)}%;background:${colors[1]}"></span>
+    </div>
+    <div style="text-align:center;font-size:11px;margin-top:4px">${esc(t('voteIn'))} · ${fmt(total)}${rest ? ' · ' + (sw ? 'Wengine' : 'Others') + ' ' + fmt(rest) : ''}</div>
+  </div>`;
+}
+
 async function renderContest() {
+  let comparison = $('#mapLeaders');
+  if (!comparison) {
+    comparison = document.createElement('div');
+    comparison.id = 'mapLeaders';
+    $('.mapbox').before(comparison);
+  }
+  const key = JSON.stringify([state.seat, contestArea()]);
+  if (comparison.dataset.scope !== key) comparison.replaceChildren();
+  comparison.dataset.scope = key;
   const token = ++renderToken;
   const seat = state.seat, lvl = SEATS.find(s => s.id === seat).level, area = contestArea();
   const scope = { country: 'nationalContest', county: 'countyContest', constituency: 'constituencyContest', ward: 'wardContest' }[lvl];
@@ -295,6 +338,7 @@ async function renderContest() {
   else settings().then(cfg => {
     if (token === renderToken) startClock(nextReveal(cfg.daily_reveal_time), t('nextReveal'));
   });
+  comparison.innerHTML = mapLeaders(entries, live?.rows || [], document.documentElement.lang === 'sw');
   renderResults(contest);
 }
 
