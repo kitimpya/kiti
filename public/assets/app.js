@@ -230,7 +230,7 @@ function mapLeaders(entries, rows, sw) {
   const [first, second] = ranked;
   if (!first.votes) return '';
   const tie = first.votes === second.votes;
-  const colors = ['#2563cb', '#d23239'];
+  const colors = [first, second].map(({ p }) => esc(p.party_colour || '#8d84a0'));
   const share = item => 100 * item.votes / total;
   const cards = [first, second].map(({ p, votes }, i) => {
     const tied = tie || (i && ranked[2]?.votes === votes);
@@ -247,8 +247,8 @@ function mapLeaders(entries, rows, sw) {
   const rest = total - first.votes - second.votes;
   return `<div style="padding:10px 12px">
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${cards.join('')}</div>
-    <div aria-hidden="true" style="display:flex;justify-content:space-between;background:#a3a7b0;height:10px;border-radius:8px;overflow:hidden;margin-top:8px">
-      <span style="width:${share(first)}%;background:${colors[0]}"></span>
+    <div aria-hidden="true" style="display:flex;justify-content:space-between;position:relative;background:#a3a7b0;height:10px;border-radius:8px;overflow:hidden;margin-top:8px">
+      <span style="width:${share(first)}%;background:${colors[0]};box-shadow:1px 0 white;z-index:1"></span>
       <span style="width:${share(second)}%;background:${colors[1]}"></span>
     </div>
     <div style="text-align:center;font-size:11px;margin-top:4px">${esc(t('voteIn'))} · ${fmt(total)}${rest ? ' · ' + (sw ? 'Wengine' : 'Others') + ' ' + fmt(rest) : ''}</div>
