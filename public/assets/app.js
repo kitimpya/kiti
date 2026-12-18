@@ -508,11 +508,164 @@ async function main() {
   });
   $('#mapSeat')?.addEventListener('change', paintLive);
   $('#reportBtn').addEventListener('click', () => openReport({ targetType: 'area', targetRef: contestArea() || 'KE', title: $('#contestTitle').textContent }));
+  installMapDownload();
   initSearch();
   update({ redraw: true });
   if (location.hash === '#join' || location.hash === '#nominate') openNominate({ seat: state.seat, area: contestArea() });
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => drawMap(), 250); });
 }
+
+function installMapDownload() {
+  const legend = $('#liveLegend');
+  if (!legend) return;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'btn sm';
+  button.style.cssText = 'margin-left:auto;flex:none;min-height:36px';
+  legend.style.flex = '1 1 50%';
+  legend.after(button);
+  const label = () => document.documentElement.lang === 'sw' ? 'Pakua JPG' : 'Download JPG';
+  button.textContent = label();
+  button.onclick = async () => {
+    const sw = document.documentElement.lang === 'sw';
+    button.disabled = true;
+    button.textContent = sw ? 'Inaandaliwa…' : 'Preparing…';
+    try {
+      const blob = await mapCardJpeg(sw);
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'kiti-map.jpg';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    } catch {
+      toast(sw ? 'Ramani haiko tayari. Jaribu tena.' : 'Could not save the map. Wait for results to load and try again.');
+    } finally {
+      button.disabled = false;
+      button.textContent = label();
+    }
+  };
+}
+
+async function cardImage(src) {
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.src = src;
+  let timer;
+  try {
+    await Promise.race([img.decode(), new Promise((_, reject) => {
+      timer = setTimeout(() => reject(Error('Image timeout')), 8000);
+    })]);
+  } finally {
+    clearTimeout(timer);
+  }
+  return img;
+}
+
+async function mapCardJpeg(sw) {
+  const svg = $('#map'), results = $('#mapLeaders'), legend = $('#liveLegend');
+  if (!$('#mapLoading').hidden || !svg.querySelector('path[data-code]') ||
+      (!state.constituency && !legend.innerText.trim()) ||
+      !results?.innerText.trim() || /Loading results|Tunapakia matokeo|unavailable|hayapatikani/i.test(results.innerText) ||
+      (legend.querySelector('.lg') && !svg.querySelector('.led'))) throw Error('Incomplete map');
+
+  // Capture the current zoom and resolved theme before awaiting any images.
+  const copy = svg.cloneNode(true);
+  const height = Math.round(600 * svg.clientHeight / svg.clientWidth);
+  if (!height || height > 1800) throw Error('Invalid map bounds');
+  copy.setAttribute('width', 1200);
+  copy.setAttribute('height', 2 * height);
+  const nodes = svg.querySelectorAll('g,path,text');
+  copy.querySelectorAll('g,path,text').forEach((node, i) => {
+    const style = getComputedStyle(nodes[i]);
+    for (const key of ['fill','fill-opacity','stroke','stroke-width','stroke-opacity','opacity',
+      'paint-order','text-anchor','dominant-baseline','font-size','font-weight','visibility','display']) {
+      node.style.setProperty(key, style.getPropertyValue(key));
+    }
+    if (node.tagName === 'text') node.style.fontFamily = 'Arial, sans-serif';
+  });
+  const source = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copy));
+  const area = $('#crumbs').innerText.replace(/\s+/g, ' ');
+  const seat = $('#mapSeat');
+  const mapTitle = !seat.disabled ? seat.selectedOptions[0].text : !state.constituency ? t('mp_l') : '';
+  const parties = [...legend.querySelectorAll('.lg')].map(el => ({
+    name: el.innerText.trim(), color: el.querySelector('i').style.backgroundColor, logo: el.querySelector('img')?.src
+  }));
+  const legendText = parties.length ? legend.firstElementChild.innerText : legend.innerText;
+  const bars = [...results.querySelectorAll('[aria-hidden] > span')];
+  const cards = [...results.querySelectorAll('strong')].map((name, i) => ({
+    name: name.textContent, label: name.previousElementSibling.textContent,
+    percent: name.nextElementSibling.textContent, votes: name.parentElement.lastChild.textContent.trim(),
+    photo: name.parentElement.parentElement.querySelector('img')?.src,
+    width: parseFloat(bars[i].style.width), color: bars[i].style.backgroundColor
+  }));
+  const summary = cards.length ? results.firstElementChild.lastElementChild.innerText : results.innerText;
+  const canvas = document.createElement('canvas');
+  canvas.width = 1200;
+  canvas.height = 2 * (height + 306 + Math.ceil(parties.length / 4) * 32);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(2, 2);
+  const dark = parseInt(getComputedStyle(svg.closest('article')).color.match(/\d+/)[0]) > 150;
+  const paper = dark ? '#191b25' : '#faf8ef';
+  function print(value, x, y, size, width, align = 'left') {
+    ctx.textAlign = align;
+    ctx.font = 'bold ' + size + 'px Arial';
+    ctx.fillStyle = dark ? '#fff' : '#191b25';
+    ctx.fillText(value, x, y, width);
+  }
+  print(area + ' · ' + t(state.seat + '_l'), 20, 32, 20, 560);
+  async function portrait(src, x, y, radius) {
+    if (!src) return false;
+    const img = await cardImage(src).catch(() => null);
+    if (!img) return false;
+    const side = Math.min(img.width, img.height);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(img, (img.width-side)/2, (img.height-side)/2, side, side,
+      x-radius, y-radius, radius*2, radius*2);
+    ctx.restore();
+    return true;
+  }
+  const mapImage = await cardImage(source);
+  ctx.drawImage(mapImage, 0, 180, 600, height);
+  // Check alpha before adding the opaque JPEG background.
+  const pixels = ctx.getImageData(0, 360, 1200, height*2).data;
+  if (!pixels.some((v,i) => i % 4 === 3 && v > 64)) throw Error('Blank map');
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.fillStyle = paper;
+  ctx.fillRect(0, 0, 600, canvas.height/2);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#aaa';
+  if (cards.length) ctx.fillRect(20, 136, 560, 10);
+  await Promise.all(cards.map(async (c,i) => {
+    const x = i ? 510 : 90, align = i ? 'right' : 'left';
+    print(c.label, x, 58, 12, 195, align);
+    print(c.name, x, 78, 16, 195, align);
+    print(c.percent, x, 104, 24, 195, align);
+    print(c.votes, x, 123, 14, 195, align);
+    ctx.fillStyle = c.color;
+    ctx.fillRect(i ? 580-c.width*5.6 : 20, 136, c.width*5.6, 10);
+    const center = i ? 550 : 50;
+    if (!await portrait(c.photo, center, 90, 30)) print(initials(c.name), center, 98, 22, 60, 'center');
+  }));
+  print(summary, 300, cards.length ? 167 : 104, 15, 560, 'center');
+  print([mapTitle, legendText].filter(Boolean).join(' · '), 20, height+210, 16, 560);
+  await Promise.all(parties.map(async (p,i) => {
+    const x = 20 + (i%4)*140, y = height+237+32*Math.floor(i/4);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(x, y-11, 14, 14);
+    await portrait(p.logo, x+29, y-5, 10);
+    print(p.name, x+44, y, 14, 92);
+  }));
+  print(sw ? 'KITI.CO.KE · Matokeo yasiyo rasmi' : 'KITI.CO.KE · Unofficial results', 20, canvas.height/2-26, 14, 560);
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95));
+  if (!blob?.size || blob.type !== 'image/jpeg') throw Error('JPEG encoding failed');
+  return blob;
+}
+
 main().then(() => {
   document.documentElement.classList.add('home-ready');
 }).catch(() => {
