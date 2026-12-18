@@ -221,14 +221,24 @@ function startClock(target, label) {
   tick(); clockTimer = setInterval(tick, 1000);
 }
 
+function waitingLeaders(en, sw) {
+  const kiswahili = document.documentElement.lang === 'sw';
+  return `<div style="padding:12px;text-align:center" role="status">
+    <strong>${kiswahili ? 'Wagombea wawili wanaoongoza' : 'Top two candidates'}</strong>
+    <div class="small dim">${esc(kiswahili ? sw : en)}</div></div>`;
+}
+
 function mapLeaders(entries, rows, sw) {
-  const counts = new Map(rows.map(r => [r.aspirant_id, Number(r.in) || 0]));
+  if (entries.length < 2) return waitingLeaders('At least two candidates are needed for comparison.', 'Wagombea wawili au zaidi wanahitajika.');
+  const pending = () => waitingLeaders('Live results are unavailable.', 'Matokeo ya moja kwa moja hayapatikani.');
+  if (!Array.isArray(rows) || !rows.length) return pending();
+  const counts = new Map(rows.map(r => [String(r.aspirant_id), Number(r.in) || 0]));
   const total = [...counts.values()].reduce((sum, n) => sum + n, 0);
-  if (!total || entries.length < 2) return '';
-  const ranked = entries.map(p => ({ p, votes: counts.get(p.id) || 0 }))
+  if (!total) return waitingLeaders('Waiting for the first Vote in.', 'Tunasubiri kura ya kwanza ya kuunga mkono.');
+  const ranked = entries.map(p => ({ p, votes: counts.get(String(p.id)) || 0 }))
     .sort((a, b) => b.votes - a.votes);
   const [first, second] = ranked;
-  if (!first.votes) return '';
+  if (!first.votes) return pending();
   const tie = first.votes === second.votes;
   const colors = [first, second].map(({ p }) => esc(p.party_colour || '#8d84a0'));
   const share = item => 100 * item.votes / total;
@@ -263,7 +273,11 @@ async function renderContest() {
     $('.mapbox').before(comparison);
   }
   const key = JSON.stringify([state.seat, contestArea()]);
-  if (comparison.dataset.scope !== key) comparison.replaceChildren();
+  if (comparison.dataset.scope !== key) comparison.innerHTML = areaLabel();
+  function areaLabel() {
+    return contestArea() ? waitingLeaders('Loading results…', 'Tunapakia matokeo…')
+      : waitingLeaders('Select an area on the map.', 'Chagua eneo kwenye ramani.');
+  }
   comparison.dataset.scope = key;
   const token = ++renderToken;
   const seat = state.seat, lvl = SEATS.find(s => s.id === seat).level, area = contestArea();
@@ -291,6 +305,7 @@ async function renderContest() {
   const contest = await fetchContest(seat, area);
   if (token !== renderToken) return;
   if (!contest) {
+    comparison.innerHTML = waitingLeaders('Live results are unavailable.', 'Matokeo ya moja kwa moja hayapatikani.');
     $('#kRound').textContent = $('#kStatus').textContent = $('#kLeft').textContent = '–';
     clearInterval(clockTimer);
     $('#clock').textContent = '–';
@@ -338,7 +353,7 @@ async function renderContest() {
   else settings().then(cfg => {
     if (token === renderToken) startClock(nextReveal(cfg.daily_reveal_time), t('nextReveal'));
   });
-  comparison.innerHTML = mapLeaders(entries, live?.rows || [], document.documentElement.lang === 'sw');
+  comparison.innerHTML = mapLeaders(entries, live?.rows, document.documentElement.lang === 'sw');
   renderResults(contest);
 }
 
