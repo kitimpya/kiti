@@ -65,6 +65,14 @@ test('Paystack messages are checked, linked and never counted twice',async()=>{
   await hook('refund.processed',{transaction_reference:'ref_one',refund_reference:'9',amount:'50000',currency:'KES'});await hook('subscription.disable',{status:'complete',plan,customer});await hook('subscription.create',{status:'active',plan,customer,created_at:iso(-20)});x=await m();assert.equal(x.mrr,0);assert.equal(x.canceled,1);assert.equal(x.split.refund,-500);
   for(const fn of ['stripe_event'])await assert.rejects(call(db,fn,{p_key:key,p_payload:'{}',p_signature:''},OWNER),/permission denied/);
 });
+test('a payment secret can be saved and used but never read back',async()=>{
+  const secret='whsec_neverreadback12345',s=await call(db,'create_site',{p_name:'Vault',p_domain:'vault.co.ke',p_timezone:'Africa/Nairobi',p_currency:'KES'},OWNER);await call(db,'set_paystack_secret',{p_site:s,p_secret:secret},OWNER);
+  const seen=[];for(const [f,a] of [['site_setup',{p_site:s}],['my_sites',{}],['me',{}],['admin_overview',{}],['admin_site',{p_site:s}],['money',{p_site:s,p_from:from,p_to:to}]])for(const u of [OWNER,OTHER,''])seen.push(JSON.stringify(await call(db,f,a,u).catch(e=>e.message)));
+  seen.push(await call(db,'set_paystack_secret',{p_site:s,p_secret:'sk_live_wrongkind123'},OWNER).catch(e=>e.message));assert.ok(!/neverreadback|wrongkind/.test(seen.join()));
+  for(const u of [OTHER,''])await assert.rejects(call(db,'set_paystack_secret',{p_site:s,p_secret:secret},u));
+  for(const role of ['anon','authenticated'])for(const t of ['vault.secrets','vault.decrypted_secrets','kiti.sites'])await assert.rejects(db.transaction(async x=>{await x.exec('set local role '+role);await x.query('select * from '+t)}),/permission denied/);
+  await db.query('delete from kiti.sites where id=$1',[s]);assert.equal((await db.query("select count(*)::int n from vault.secrets where name like '%'||$1",[s])).rows[0].n,0);
+});
 test('the footer counter gives totals only, and only for kiti.co.ke',async()=>{
   let n=await call(db,'kiti_now');assert.deepEqual([n.people,n.places,n.minutes.length],[0,[],30]);
   await db.query("insert into kiti.sites(key,owner_id,name,domain) values('kitihome',$1,'Kiti','kiti.co.ke')",[OWNER]);
