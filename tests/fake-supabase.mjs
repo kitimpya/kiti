@@ -4,6 +4,8 @@ import http from 'node:http';import {freshDb,call,OWNER} from './db.mjs';
 const db=await freshDb(),site=await call(db,'create_site',{p_name:'Example Tools',p_domain:'example.co.ke',p_timezone:'Africa/Nairobi',p_currency:'KES'},OWNER);
 await call(db,'create_site',{p_name:'New shop',p_domain:'new-shop.co.ke',p_timezone:'Africa/Nairobi',p_currency:'KES'},OWNER);
 await db.query("update kiti.sites set created_at=now()-interval '70 days', first_event_at=now()-interval '70 days', key='kdemo' where id=$1",[site]);
+// Kiti's own website, for the counter in the footer. On this computer it is "localhost".
+await db.query("insert into kiti.sites(key,owner_id,name,domain) values('kitihome',$1,'Kiti','localhost')",[OWNER]);
 let seed=7;const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648},pick=a=>{let t=rnd()*a.reduce((n,x)=>n+x[1],0);for(const x of a)if((t-=x[1])<0)return x[0];return a[0][0]};
 const id=n=>`${(Math.imul(n,2654435761)>>>0).toString(16).padStart(8,'0')}-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const S=[[['Google Ads','Paid ads','January offer'],30],[['Google','Search',''],24],[['Facebook','Social',''],13],[['ChatGPT','AI',''],8],[['TikTok Ads','Paid ads','drill-video'],8],[['WhatsApp','Social',''],6],[['Direct','Direct',''],12],[['Claude','AI',''],2],[['Perplexity','AI',''],3],[['Gemini','AI',''],3],[['Instagram','Social',''],5]],R=[['Nairobi',50],['Kiambu',14],['Mombasa',8],['Nakuru',7],['Kisumu',6],['Machakos',4],['Uasin Gishu',4],['Meru',3],['Kakamega',2],['Kajiado',2]],P=[['/',10],['/product/cordless-drill',7],['/product/welding-machine',6],['/shop',5],['/contact',2]];
