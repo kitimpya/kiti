@@ -1,5 +1,6 @@
 /** Newest first. Date, headline, what changed. Also change the date of /changelog in lib/pages.ts. */
 export const CHANGES:[string,string,string[]][]=[
+['2026-12-29','A second opinion on the county',['For visits from Kenya, Kiti can now ask IPGeolocation.io for the county, and falls back to DB-IP.','The privacy page and the wording for your own policy say so.']],
 ['2026-12-29','Music that keeps playing',['Hide the music and let it play on while the globe turns: Kiti’s own calm tune, an MP3 or online radio.','YouTube still pauses when it is hidden, because YouTube asks for that.']],
 ['2026-12-29','A sharper globe',['New, finer pictures of the Earth, with a close-up of Kenya and its neighbours.','The globe stays sharp while it turns, also on large screens.','A note on the visitor card for phones, where the county can be wrong.']],
 ['2026-12-29','Music buttons on the live globe',['Pause, louder, quieter and sound off.','Hide the player with the music button. The song goes on from the same place when you open it again.','Move the player below the map, so nothing covers it.']],

@@ -26,7 +26,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-County estimates use IP Geolocation by DB-IP, https://db-ip.com, CC BY 4.0.
+County estimates use IP Geolocation by DB-IP, https://db-ip.com, CC BY 4.0. With `IPGEO_API_KEY` set, visits from Kenya are also looked up at https://ipgeolocation.io.
 
 Source and phone icons: github.com/gauravghongde/social-icons. That project does not state a licence. The logos belong to their companies and are used only to name where a visit came from.
 
