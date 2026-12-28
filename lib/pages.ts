@@ -30,8 +30,13 @@ export const PAGES:P[]=[
   {path:'/documentation',name:'Documentation',title:'Documentation: set up Kiti',about:'How to add Kiti to a website, track goals, link Paystack payments, and what is stored.',date:D},
   {path:'/glossary',name:'Glossary',title:'Website analytics and ads words, explained simply',about:'UTM, CPC, conversion, bounce rate, MRR and 27 more words you meet in ads and analytics, in plain English with Kenyan examples.',date:D},
   {path:'/tour',name:'Tour',title:'Watch Kiti: a short tour',about:'See Kiti at work in under a minute: visitors arriving, a WhatsApp tap, and the ad that brought the sale.',date:D},
+  {path:'/sitemap',name:'All pages',title:'All pages on Kiti',about:'Every page on Kiti in one list: use cases, integrations, free tools, comparisons, prices and help.',date:'2026-12-29'},
   {path:'/changelog',name:'Changelog',title:'Changelog: what is new in Kiti',about:'Every change to Kiti, newest first: new pages, tools, sounds, and changes to how visitors and sales are counted.',date:'2026-12-29'}];
 export const page=(path:string)=>{const p=PAGES.find(x=>x.path===path);if(!p)throw Error('No page '+path);return p};
+/** The pages in groups, for the sitemap files and the All pages page. A new page joins the group its address starts with, or "kiti". */
+const AREAS:[string,string,string[]][]=[['kiti','Kiti',[]],['use-cases','Use cases',['/use-cases']],['integrations','Integrations',['/integrations']],['free-help','Free tools and help',['/free-tools','/templates','/glossary']],['compare','Compare',['/compare','/alternatives']]];
+const areaOf=(path:string)=>AREAS.find(a=>a[2].some(s=>path===s||path.startsWith(s+'/')))?.[0]||'kiti';
+export const GROUPS=AREAS.map(([id,name])=>({id,name,pages:PAGES.filter(p=>areaOf(p.path)===id)}));
 export const under=(path:string)=>PAGES.filter(p=>p.parent===path);
 export const picture=(path:string)=>`/og/${path==='/'?'home':path.slice(1).replace(/\//g,'-')}.jpg`;
 export function meta(path:string):Metadata{const p=page(path),image={url:picture(path),width:1200,height:630,alt:p.title};

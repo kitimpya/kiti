@@ -43,7 +43,7 @@ In Supabase, Authentication, URL Configuration: set the Site URL to your Kiti ad
 
 ## Public pages and search
 
-`lib/pages.ts` lists every public page. The sitemap, `llms.txt`, breadcrumbs, structured data, titles and share pictures (`public/og`) come from it. Page text is in `content/` and `app/(site)`. When a page's text changes, change its `date` there. `tests/pages.test.mjs` checks that nothing is missing.
+`lib/pages.ts` lists every public page. The sitemap files (`/sitemap.xml` lists one file for each group), `llms.txt`, breadcrumbs, structured data, titles and share pictures (`public/og`) come from it. Page text is in `content/` and `app/(site)`. When a page's text changes, change its `date` there. `tests/pages.test.mjs` checks that nothing is missing.
 
 ## Memory
 
