@@ -1,0 +1,6 @@
+import {Page} from '../../../components/Page';import {HOME} from '../../../lib/config';import {meta} from '../../../lib/pages';import {FILM} from '../../../content/film';
+export const metadata=meta('/tour');
+const facts={'@type':'VideoObject','@id':HOME+'/tour#video',name:'Kiti: a short tour',description:'Kiti shows visitors arriving on a website, a WhatsApp tap with its page and county, and the ad that brought the sale. Example data.',thumbnailUrl:[HOME+'/demo.jpg'],uploadDate:FILM.date,duration:`PT${FILM.seconds}S`,contentUrl:HOME+'/demo.mp4',publisher:{'@id':HOME+'/#kiti'},inLanguage:'en-KE'};
+export default function T(){return <Page path="/tour" h1={`Kiti in ${FILM.seconds} seconds`} lead="From one line of code to the ad that brought the sale. You will hear the sound Kiti plays when a visitor arrives." facts={[facts]} next={['/use-cases','/integrations']}>
+  <video className="watch" controls playsInline preload="metadata" poster="/demo.jpg" width="1280" height="720" aria-describedby="words"><source src="/demo.mp4" type="video/mp4"/></video>
+  <div className="prose" id="words"><h2>What happens in the video</h2><ol className="p-words">{FILM.words.map(w=><li key={w}>{w}</li>)}</ol><p>The numbers in the video are examples.</p></div></Page>}

@@ -12,4 +12,5 @@ COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
 USER node
 EXPOSE 3000
-CMD ["node","server.js"]
+# Gives memory back early instead of growing towards the size of the machine.
+CMD ["node","--max-old-space-size=160","--max-semi-space-size=4","server.js"]

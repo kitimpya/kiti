@@ -1,7 +1,13 @@
 'use client';
-import {createClient} from '@supabase/supabase-js';import {useCallback,useEffect,useRef,useState} from 'react';import {SUPABASE_KEY,SUPABASE_URL} from './config';
-export const db=createClient(SUPABASE_URL,SUPABASE_KEY);
-export async function call<T>(fn:string,args:object={}):Promise<T>{const {data,error}=await db.rpc(fn,args as never);if(error)throw Error(error.message);return data as T}
+import {AuthClient} from '@supabase/auth-js';import {useCallback,useEffect,useRef,useState} from 'react';import {SUPABASE_KEY,SUPABASE_URL} from './config';
+// Kiti needs sign-in and function calls only, so it leaves out the rest of the Supabase toolkit. Sessions are saved under the same name as before.
+const open=(extra:object={})=>new AuthClient({url:SUPABASE_URL+'/auth/v1',headers:{apikey:SUPABASE_KEY},storageKey:`sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`,autoRefreshToken:true,persistSession:true,detectSessionInUrl:true,flowType:'implicit',...extra});
+export const db={auth:open()};
+export async function call<T>(fn:string,args:object={}):Promise<T>{
+  const token=(await db.auth.getSession()).data.session?.access_token,r=await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(args)}),text=await r.text();
+  if(!r.ok){let m='';try{m=(JSON.parse(text) as {message?:string}).message||''}catch{}throw Error(m||'Kiti could not load this. Try again.')}
+  return (text?JSON.parse(text):null) as T;
+}
 /** Loads data, keeps the old data on screen while new data arrives, and can repeat while the page is visible. */
 export function useCall<T>(fn:string,args:object|null,every=0){
   const [data,setData]=useState<T|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(true),turn=useRef(0),key=args?JSON.stringify(args):'';
@@ -19,8 +25,8 @@ export function save(name:string,data:string){const u=URL.createObjectURL(new Bl
 
 /** Super admin: opens an account for someone. They choose their own password from the email, so nobody else ever knows it. */
 export async function invite(email:string){
-  const side=createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'kiti-invite'}}),secret=Array.from(crypto.getRandomValues(new Uint8Array(30)),x=>x.toString(36).padStart(2,'0')).join('')+'Aa1!';
-  const {data,error}=await side.auth.signUp({email,password:secret,options:{emailRedirectTo:location.origin+'/login?welcome=1'}});if(error)throw Error(/rate limit/i.test(error.message)?'Supabase has sent too many emails this hour. Connect your own email sender, or try again later.':error.message);
+  const side=open({persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'kiti-invite'}),secret=Array.from(crypto.getRandomValues(new Uint8Array(30)),x=>x.toString(36).padStart(2,'0')).join('')+'Aa1!';
+  const {data,error}=await side.signUp({email,password:secret,options:{emailRedirectTo:location.origin+'/login?welcome=1'}});if(error)throw Error(/rate limit/i.test(error.message)?'Supabase has sent too many emails this hour. Connect your own email sender, or try again later.':error.message);
   if(data.user&&!data.user.identities?.length)throw Error('That email already has an account.');
 }
 export async function inviteAgain(email:string){const {error}=await db.auth.resend({type:'signup',email,options:{emailRedirectTo:location.origin+'/login?welcome=1'}});if(error)throw Error(/rate limit|security purposes/i.test(error.message)?'Wait a minute before sending it again.':error.message)}

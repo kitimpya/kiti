@@ -1,10 +1,13 @@
 'use client';
 import {useCallback,useEffect,useMemo,useState} from 'react';import {useCall,type Filters,type Site,type Stats} from '../lib/client';import {labelOf,rangeOf} from '../lib/period.mjs';import {country,goalName} from '../lib/words.mjs';
-import {Bell} from './Bell';import {Contacts} from './Contacts';import {Funnels} from './Funnels';import {Live} from './Live';import {Money} from './Money';import {Overview} from './Overview';import {Period,type P} from './Period';import {Install,Settings} from './Settings';import {useView} from './Shell';import {Visits} from './Visits';import {Wait} from './Wait';
+import dynamic from 'next/dynamic';import {Bell} from './Bell';import {Period,type P} from './Period';import {useView} from './Shell';import {Wait} from './Wait';
+// Each view loads when it is opened, so a phone never holds charts and forms it is not showing.
+const loading=()=><Wait rows={4}/>;
+const Overview=dynamic(()=>import('./Overview').then(m=>m.Overview),{loading}),Live=dynamic(()=>import('./Live').then(m=>m.Live),{loading}),Contacts=dynamic(()=>import('./Contacts').then(m=>m.Contacts),{loading}),Visits=dynamic(()=>import('./Visits').then(m=>m.Visits),{loading}),Money=dynamic(()=>import('./Money').then(m=>m.Money),{loading}),Funnels=dynamic(()=>import('./Funnels').then(m=>m.Funnels),{loading}),Settings=dynamic(()=>import('./Settings').then(m=>m.Settings),{loading}),Install=dynamic(()=>import('./Settings').then(m=>m.Install),{loading});
 const DIM:Record<string,string>={source:'Source',channel:'Channel',campaign:'Campaign',ad:'Ad',keyword:'Keyword',country:'Country',region:'County or region',city:'City',device:'Device',os:'Phone or computer',browser:'Browser',entry:'First page',exit:'Last page',page:'Page',goal:'Goal',visitor:'Visitor'};
 const said=(d:string,v:string)=>d==='country'?country(v):d==='goal'?goalName(v):v,TITLE:Record<string,string>={live:'Live visitors',contacts:'Calls and WhatsApp',visitors:'Visitors',revenue:'Revenue',funnels:'Funnels',settings:'Settings'};
 export function Dashboard({site,share='',owner=!share,manage=owner,onSaved}:{site:Site;share?:string;owner?:boolean;manage?:boolean;onSaved?:()=>void}){
-  const tab=useView(),[p,setP]=useState<P>({id:'7d'}),[filters,setFilters]=useState<Filters>({}),[tick,setTick]=useState(0);useEffect(()=>{const t=setInterval(()=>setTick(x=>x+1),60000);return()=>clearInterval(t)},[]);
+  const tab=useView(),[p,setP]=useState<P>({id:'7d'}),[filters,setFilters]=useState<Filters>({}),[tick,setTick]=useState(0);useEffect(()=>{const t=setInterval(()=>{if(document.visibilityState==='visible')setTick(x=>x+1)},60000);return()=>clearInterval(t)},[]);
   const [from,to,before]=useMemo(()=>rangeOf(p,site.timezone,site.created_at),[p,site.timezone,site.created_at,tick]) as [string,string,string];
   const {data:s,error,busy}=useCall<Stats>('stats',site.first_event_at?{p_site:site.id,p_from:from,p_to:to,p_filters:filters,p_share:share,p_before:before}:null);
   const pick=useCallback((d:string,v:string)=>{setFilters(f=>({...f,[d]:v}));scrollTo({top:0,behavior:'smooth'})},[]),change=useCallback((x:P)=>setP(x),[]);

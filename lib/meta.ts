@@ -1,3 +1,4 @@
 import type {Metadata,Viewport} from 'next';import {HOME} from './config';
-export const metadata:Metadata={metadataBase:new URL(HOME),openGraph:{siteName:'Kiti',type:'website',images:['/demo.webp']},title:{default:'Kiti: see who visits your website and what brings sales',template:'%s | Kiti'},description:'Website analytics that shows where each customer came from, who is on your site now, and which source brings money.'};
+/** Shared by every page. Public pages add their own title, description and picture in lib/pages.ts. */
+export const metadata:Metadata={metadataBase:new URL(HOME),applicationName:'Kiti',openGraph:{siteName:'Kiti',type:'website',locale:'en_KE',images:['/og/home.jpg']},title:{default:'Kiti: website analytics for Kenyan businesses',template:'%s | Kiti'},description:'See where your website visitors come from, who tapped WhatsApp or Call, and which ads bring sales.',formatDetection:{telephone:false}};
 export const viewport:Viewport={themeColor:'#ffffff'};

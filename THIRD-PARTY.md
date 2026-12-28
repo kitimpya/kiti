@@ -86,3 +86,4 @@ SOFTWARE.
 MIT License, Copyright (c) 2023 LobeHub. The logos belong to their companies and are used only to name where a visit came from.
 
 Headline font: Mona Sans, SIL Open Font License 1.1. Visitor sounds: made for Kiti by scripts/build-sounds.py.
+Text font: Onest, SIL Open Font License 1.1. Both licences are in `public/fonts`.

@@ -1,0 +1,2 @@
+import type {MetadataRoute} from 'next';
+export default function manifest():MetadataRoute.Manifest{return {name:'Kiti',short_name:'Kiti',description:'Website analytics for Kenyan businesses',start_url:'/app',display:'standalone',background_color:'#ffffff',theme_color:'#053b25',lang:'en-KE',icons:[{src:'/icon.svg',type:'image/svg+xml',sizes:'any'},{src:'/logo.png',type:'image/png',sizes:'512x512'}]}}

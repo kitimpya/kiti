@@ -1,5 +1,5 @@
 'use client';
-import {useState} from 'react';import {HOME} from '../lib/config';import {Copy} from './Settings';
+import {useState} from 'react';import {HOME} from '../lib/config';import {Copy} from './Copy';
 const LINE=`<script defer data-site="YOUR-KEY" src="${HOME}/k.js"></script>`;
 const HOW:{id:string;name:string;steps:string[];code:string}[]=[
   {id:'html',name:'Any website',steps:['Open the file or template that every page uses.','Paste the line just before </head>.','Save and publish.'],code:LINE},

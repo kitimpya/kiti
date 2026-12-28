@@ -41,6 +41,14 @@ Run the files in `supabase/migrations` in order on a new Supabase project.
 Super admins: `insert into kiti.admins values ('name@example.com');` in the SQL Editor. It works once that person has confirmed the email.
 In Supabase, Authentication, URL Configuration: set the Site URL to your Kiti address and add `https://www.kiti.co.ke/**` to the redirect addresses.
 
+## Public pages and search
+
+`lib/pages.ts` lists every public page. The sitemap, `llms.txt`, breadcrumbs, structured data, titles and share pictures (`public/og`) come from it. Page text is in `content/` and `app/(site)`. When a page's text changes, change its `date` there. `tests/pages.test.mjs` checks that nothing is missing.
+
+## Memory
+
+The server runs with a 160 MB limit for JavaScript memory (`npm start` and the Dockerfile). `scripts/pack.mjs` leaves out the image tool Kiti does not use.
+
 ## Going live
 
 Vercel: import this repository and press Deploy. Docker: `docker build -t kiti . && docker run -p 3000:3000 kiti`, behind Cloudflare so that countries work.
