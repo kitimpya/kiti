@@ -4,7 +4,7 @@ export const OWNER='99999999-9999-4999-8999-999999999999',OTHER='88888888-8888-4
 export async function freshDb(){
   const db=new PGlite({extensions:{pgcrypto}});
   await db.exec(`create role anon;create role authenticated;create schema auth;create schema extensions;create schema vault;
-    create table auth.users(id uuid primary key);insert into auth.users values('${OWNER}'),('${OTHER}');
+    create table auth.users(id uuid primary key,email text,created_at timestamptz default now(),last_sign_in_at timestamptz,email_confirmed_at timestamptz);insert into auth.users(id,email,email_confirmed_at) values('${OWNER}','owner@example.test',now()),('${OTHER}','boss@example.test',null);
     create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('app.uid',true),'')::uuid$$;
     grant usage on schema auth,public to anon,authenticated;grant execute on function auth.uid() to anon,authenticated;
     create table vault.secrets(id uuid primary key default gen_random_uuid(),name text unique,secret text);create view vault.decrypted_secrets as select id,name,secret decrypted_secret from vault.secrets;

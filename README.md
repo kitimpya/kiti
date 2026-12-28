@@ -5,7 +5,7 @@ Website analytics that shows where each customer came from, who is on the site n
 One line on a customer's website:
 
 ```html
-<script defer data-site="THEIR-KEY" src="https://YOUR-KITI-ADDRESS/k.js"></script>
+<script defer data-site="THEIR-KEY" src="https://www.kiti.co.ke/k.js"></script>
 ```
 
 ## How it works
@@ -16,12 +16,13 @@ One line on a customer's website:
 
 | Part | Tool |
 | --- | --- |
-| Website, dashboard, API | Next.js, React, TypeScript |
+| Website and dashboard | Next.js, React, TypeScript, Tailwind CSS |
+| Charts and interface pieces | Recharts, shadcnspace and ReUI (see THIRD-PARTY.md) |
 | Database, accounts | Supabase (Postgres) |
 | Hosting | Vercel, or any server that runs Docker |
 | Places | DB-IP City Lite (CC BY 4.0) for Kenyan counties, Cloudflare or Vercel for countries |
 
-The app needs no secret keys. Stripe signing secrets are kept encrypted in Supabase Vault, and API keys are stored only as hashes.
+The app needs no secret keys. Stripe signing secrets are kept encrypted in Supabase Vault.
 
 ## Run it
 
@@ -35,8 +36,10 @@ Any email and password works with the demo. `npm test` runs the tests.
 
 ## Database
 
-Run `supabase/migrations/0001_kiti.sql` once on a new Supabase project.
-In Supabase, Authentication, URL Configuration: set the Site URL to your Kiti address and add `https://YOUR-KITI-ADDRESS/**` to the redirect addresses.
+Run the files in `supabase/migrations` in order on a new Supabase project.
+
+Super admins: `insert into kiti.admins values ('name@example.com');` in the SQL Editor. It works once that person has confirmed the email.
+In Supabase, Authentication, URL Configuration: set the Site URL to your Kiti address and add `https://www.kiti.co.ke/**` to the redirect addresses.
 
 ## Going live
 
@@ -44,4 +47,4 @@ Vercel: import this repository and press Deploy. Docker: `docker build -t kiti .
 
 ## Not built yet
 
-Session replay, Google Search Console, team members, AI crawler tracking, charging your own customers.
+Session replay, Google Search Console, team members, AI crawler tracking, M-Pesa payments, charging your own customers.
