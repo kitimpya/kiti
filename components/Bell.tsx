@@ -1,0 +1,22 @@
+'use client';
+import {useEffect,useRef,useState} from 'react';import {BellFillIcon,BellSlashIcon,CommentIcon,DeviceMobileIcon,PersonIcon,XIcon} from '@primer/octicons-react';import {call} from '../lib/client';import {country} from '../lib/words.mjs';import {Mark,Place} from './Bits';
+type V={visitor:string;started_at:string;source:string;country:string;region:string;city:string;page:string};type E={at:string;kind:string;name:string;path:string;source:string;region:string;country:string;visitor:string};
+type Note={id:string;kind:'visit'|'whatsapp'|'call';place:{code:string;region:string;city:string};source:string;page:string};
+const KEY='kiti-sound',where=(n:Note)=>n.place.region||(n.place.code?country(n.place.code):'somewhere new');
+/** Plays a soft note and shows a small card when someone opens the website, taps WhatsApp or calls. Works on every page of the dashboard. */
+export function Bell({site,share}:{site:string;share:string}){
+  const [on,setOn]=useState(true),[notes,setNotes]=useState<Note[]>([]),loud=useRef(true),ctx=useRef<AudioContext|null>(null),tunes=useRef<Record<string,AudioBuffer>>({}),last=useRef(0);
+  const wake=async()=>{try{const c=ctx.current??=new AudioContext();if(c.state!=='running')await c.resume();await Promise.all(['visitor','contact'].map(async n=>{if(!tunes.current[n])tunes.current[n]=await c.decodeAudioData(await (await fetch(`/sounds/${n}.mp3`)).arrayBuffer())}))}catch{}};
+  const play=(n:'visitor'|'contact',always=false)=>{const c=ctx.current,b=tunes.current[n];if(!c||!b||c.state!=='running'||(!always&&!loud.current))return;const now=Date.now();if(!always&&now-last.current<2500)return;last.current=now;const s=c.createBufferSource(),g=c.createGain();g.gain.value=.75;s.buffer=b;s.connect(g).connect(c.destination);s.start()};
+  // Browsers allow sound only after the first press or key on the page.
+  useEffect(()=>{let off=false;try{off=localStorage.getItem(KEY)==='off'}catch{}setOn(!off);loud.current=!off;const f=()=>{void wake()};addEventListener('pointerdown',f,{once:true});addEventListener('keydown',f,{once:true});return()=>{removeEventListener('pointerdown',f);removeEventListener('keydown',f);void ctx.current?.close();ctx.current=null;tunes.current={}}},[]);
+  useEffect(()=>{let stop=false,first=true,since='';const seen=new Set<string>();
+    const look=async()=>{try{const d=await call<{visitors:V[];recent:E[]}>('live',{p_site:site,p_share:share});if(stop)return;const fresh:Note[]=[];
+        d.visitors.forEach(v=>{const id=v.visitor+v.started_at;if(!seen.has(id)){seen.add(id);if(!first)fresh.push({id,kind:'visit',place:{code:v.country,region:v.region,city:v.city},source:v.source,page:v.page})}});
+        const taps=d.recent.filter(e=>e.kind==='goal'&&/^(whatsapp|call)_click$/.test(e.name));if(!first)taps.filter(e=>e.at>since).forEach(e=>fresh.push({id:e.visitor+e.at,kind:e.name==='call_click'?'call':'whatsapp',place:{code:e.country,region:e.region,city:''},source:e.source,page:e.path}));if(taps[0]&&taps[0].at>since)since=taps[0].at;
+        if(fresh.length){play(fresh.some(n=>n.kind!=='visit')?'contact':'visitor');setNotes(o=>[...fresh.reverse(),...o].slice(0,3));fresh.forEach(n=>setTimeout(()=>{if(!stop)setNotes(o=>o.filter(x=>x.id!==n.id))},7000))}first=false}catch{}};
+    void look();const t=setInterval(()=>void look(),5000);return()=>{stop=true;clearInterval(t)}},[site,share]);
+  const flip=()=>{const next=!on;setOn(next);loud.current=next;try{if(next)localStorage.removeItem(KEY);else localStorage.setItem(KEY,'off')}catch{}if(next)void wake().then(()=>play('visitor',true))};
+  return <><button className={'bell'+(on?' on':'')} aria-pressed={on} onClick={flip} title={on?'A sound plays when someone visits. Press to mute.':'Press to hear a sound when someone visits.'}>{on?<BellFillIcon size={16}/>:<BellSlashIcon size={16}/>}<span>{on?'Sound on':'Muted'}</span></button>
+    <div className="pops" role="status" aria-live="polite">{notes.map(n=><div className={'pop '+n.kind} key={n.id}><span className="ico">{n.kind==='visit'?<PersonIcon size={20}/>:n.kind==='call'?<DeviceMobileIcon size={20}/>:<CommentIcon size={20}/>}</span><div><b>{n.kind==='visit'?`New visitor from ${where(n)}`:`${where(n)} tapped ${n.kind==='call'?'Call':'WhatsApp'}`}</b><small><Place {...n.place}/><span className="src"><Mark name={n.source}/>{n.source}</span></small><small className="cut">{n.page}</small></div><button aria-label="Close" onClick={()=>setNotes(o=>o.filter(x=>x.id!==n.id))}><XIcon size={16}/></button></div>)}</div></>;
+}

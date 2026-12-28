@@ -16,3 +16,11 @@ export type Stats={unit:'hour'|'day'|'month';kpi:string;currency:string;timezone
 export type Visit={id:string;visitor_id:string;started_at:string;last_at:string;source:string;channel:string;campaign:string;ad:string;keyword:string;referrer:string;entry:string;exit:string;country:string;region:string;city:string;device:string;os:string;browser:string;pages:number;goals:number;is_returning:boolean;revenue:number};
 export type Filters=Record<string,string>;
 export function save(name:string,data:string){const u=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+
+/** Super admin: opens an account for someone. They choose their own password from the email, so nobody else ever knows it. */
+export async function invite(email:string){
+  const side=createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'kiti-invite'}}),secret=Array.from(crypto.getRandomValues(new Uint8Array(30)),x=>x.toString(36).padStart(2,'0')).join('')+'Aa1!';
+  const {data,error}=await side.auth.signUp({email,password:secret,options:{emailRedirectTo:location.origin+'/login?welcome=1'}});if(error)throw Error(/rate limit/i.test(error.message)?'Supabase has sent too many emails this hour. Connect your own email sender, or try again later.':error.message);
+  if(data.user&&!data.user.identities?.length)throw Error('That email already has an account.');
+}
+export async function inviteAgain(email:string){const {error}=await db.auth.resend({type:'signup',email,options:{emailRedirectTo:location.origin+'/login?welcome=1'}});if(error)throw Error(/rate limit|security purposes/i.test(error.message)?'Wait a minute before sending it again.':error.message)}

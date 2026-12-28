@@ -73,6 +73,40 @@ test('a payment secret can be saved and used but never read back',async()=>{
   for(const role of ['anon','authenticated'])for(const t of ['vault.secrets','vault.decrypted_secrets','kiti.sites'])await assert.rejects(db.transaction(async x=>{await x.exec('set local role '+role);await x.query('select * from '+t)}),/permission denied/);
   await db.query('delete from kiti.sites where id=$1',[s]);assert.equal((await db.query("select count(*)::int n from vault.secrets where name like '%'||$1",[s])).rows[0].n,0);
 });
+test('only the listed functions are open, and tables are closed',async()=>{
+  const open=async r=>(await db.query("select p.proname from pg_proc p where p.pronamespace='public'::regnamespace and has_function_privilege($1,p.oid,'execute') order by 1",[r])).rows.map(x=>x.proname);
+  assert.deepEqual(await open('anon'),['collect','contacts','funnel','funnels','goal_detail','journey','kiti_now','live','money','paystack_event','shared_site','stats','traffic','visits']);
+  assert.equal((await db.query("select count(*)::int n from pg_proc p where p.pronamespace='kiti'::regnamespace and (has_function_privilege('anon',p.oid,'execute') or has_function_privilege('authenticated',p.oid,'execute'))")).rows[0].n,0);
+  assert.equal((await db.query("select count(*)::int n from pg_proc p where p.pronamespace in ('public'::regnamespace,'kiti'::regnamespace) and p.prosecdef and coalesce(array_to_string(p.proconfig,','),'') not like '%search_path=%'")).rows[0].n,0);
+  assert.equal((await db.query("select count(*)::int n from pg_class c where c.relnamespace='kiti'::regnamespace and c.relkind='r' and not c.relrowsecurity")).rows[0].n,0);
+});
+test('people edit and delete only what is theirs',async()=>{
+  const BOSS='77777777-7777-4777-8777-777777777777',PAL='66666666-6666-4666-8666-666666666666';await db.query("insert into auth.users(id,email,email_confirmed_at) values($1,'chief@example.test',now()),($2,'pal@example.test',now())",[BOSS,PAL]);await db.exec("insert into kiti.admins values('chief@example.test')");
+  const make=(o,d)=>call(db,'create_site',{p_name:'S',p_domain:d,p_timezone:'Africa/Nairobi',p_currency:'KES'},o),a=await make(OWNER,'a.co.ke'),b=await make(PAL,'b.co.ke'),keyOf=async i=>(await db.query('select key from kiti.sites where id=$1',[i])).rows[0].key,ka=await keyOf(a),kb=await keyOf(b);
+  const go=(k,h,v,x={})=>call(db,'collect',{p:{key:k,host:h,vid:id(v),sid:id(v),kind:'page',path:'/',country:'KE',region:'Kisumu',city:'Kisumu',...x}}),count=async(t,i)=>(await db.query(`select count(*)::int n from kiti.${t} where site_id=$1`,[i])).rows[0].n;
+  for(const v of [301,302,303])await go(ka,'a.co.ke',v);await go(ka,'a.co.ke',301,{kind:'goal',name:'call_click'});await go(kb,'b.co.ke',401);
+  // Someone else's website: nothing works, whatever is tried.
+  for(const u of [PAL,''])for(const [f,x] of [['delete_visits',{p_site:a,p_ids:[id(301)]}],['delete_contacts',{p_site:a,p_ids:[1]}],['clear_data',{p_site:a,p_domain:'a.co.ke',p_from:from,p_to:to}],['edit_site',{p_site:a,p_name:'x',p_domain:'evil.com'}],['admin_add_site',{p_email:'pal@example.test',p_name:'x',p_domain:'x.co.ke'}],['admin_delete_users',{p_ids:[OWNER]}],['admin_overview',{}],['edit_funnel',{p_site:a,p_id:a,p_name:'x',p_steps:[{type:'page',value:'/'},{type:'page',value:'/a'}]}]])await assert.rejects(call(db,f,x,u),/Not found|permission denied/,f);
+  assert.equal(await call(db,'delete_sites',{p_ids:[a]},PAL),0);await assert.rejects(call(db,'delete_sites',{p_ids:[a]}),/permission denied/);
+  // A visit of another website cannot be removed through your own.
+  assert.equal(await call(db,'delete_visits',{p_site:b,p_ids:[id(301)]},PAL),0);assert.equal(await count('sessions',a),3);
+  await assert.rejects(call(db,'edit_site',{p_site:b,p_name:'x',p_domain:'b.co.ke',p_owner:'owner@example.test'},PAL),/Not found/);
+  const c=await call(db,'contacts',{p_site:a,p_from:from,p_to:to},OWNER);assert.equal(c.total,1);assert.equal(await call(db,'delete_contacts',{p_site:a,p_ids:[c.rows[0].id]},OWNER),1);assert.equal((await db.query('select goals from kiti.sessions where site_id=$1 and id=$2',[a,id(301)])).rows[0].goals,0);
+  await db.query("insert into kiti.payments(site_id,external_id,amount,currency,kind,visitor_id,session_id) values($1,'p1',10,'KES','one_time',$2,$2)",[a,id(302)]);
+  assert.equal(await call(db,'delete_visits',{p_site:a,p_ids:[id(302)]},OWNER),1);assert.equal((await db.query("select session_id from kiti.payments where external_id='p1'")).rows[0].session_id,null);
+  await assert.rejects(call(db,'clear_data',{p_site:a,p_domain:'wrong',p_from:from,p_to:to},OWNER),/does not match/);
+  assert.deepEqual(await call(db,'clear_data',{p_site:a,p_domain:'a.co.ke',p_from:from,p_to:to,p_payments:true},OWNER),{visits:2,payments:1,more:false});assert.equal(await count('events',a),0);assert.equal(await count('sessions',b),1);
+  // The super admin adds, moves and deletes. Moving a website drops the old owner's link and payment secret.
+  const n=await call(db,'admin_add_site',{p_email:'PAL@example.test',p_name:'New',p_domain:'https://www.new.co.ke/x'},BOSS);assert.equal((await call(db,'my_sites',{},PAL)).length,2);await assert.rejects(call(db,'admin_add_site',{p_email:'no@one.test',p_name:'',p_domain:'q.co.ke'},BOSS),/No account/);
+  await call(db,'set_paystack_secret',{p_site:n,p_secret:'whsec_movingaway12345'},PAL);await call(db,'update_site',{p_site:n,p_name:'New',p_timezone:'Africa/Nairobi',p_currency:'KES',p_kpi:'contact',p_share:true},PAL);await call(db,'edit_site',{p_site:n,p_name:'Moved',p_domain:'new.co.ke',p_owner:'owner@example.test'},BOSS);
+  const m=(await db.query('select owner_id,share_token from kiti.sites where id=$1',[n])).rows[0];assert.deepEqual([m.owner_id,m.share_token],[OWNER,null]);assert.equal((await call(db,'site_setup',{p_site:n},OWNER)).paystack,false);
+  assert.ok((await call(db,'admin_overview',{},BOSS)).users.every(u=>u.id));assert.equal(await call(db,'admin_delete_users',{p_ids:[BOSS]},BOSS),0);assert.equal(await call(db,'delete_sites',{p_ids:[a,n]},BOSS),2);
+  // Closing an account needs a password typed in the last ten minutes.
+  const now=Math.floor(Date.now()/1000),claim=t=>JSON.stringify({amr:[{method:'password',timestamp:t}]}),bye=(e,k,u=PAL)=>call(db,'delete_account',{p_email:e},u,k);
+  await assert.rejects(bye('pal@example.test',''),/password again/);await assert.rejects(bye('pal@example.test',claim(now-3600)),/password again/);await assert.rejects(bye('x@example.test',claim(now)),/does not match/);await assert.rejects(bye('chief@example.test',claim(now),BOSS),/super admin/);
+  await bye('pal@example.test',claim(now));assert.equal((await db.query('select count(*)::int n from kiti.sites where owner_id=$1',[PAL])).rows[0].n,0);
+  await db.query("delete from kiti.admins where email='chief@example.test'");await db.query('delete from auth.users where id=$1',[BOSS]);
+});
 test('the footer counter gives totals only, and only for kiti.co.ke',async()=>{
   let n=await call(db,'kiti_now');assert.deepEqual([n.people,n.places,n.minutes.length],[0,[],30]);
   await db.query("insert into kiti.sites(key,owner_id,name,domain) values('kitihome',$1,'Kiti','kiti.co.ke')",[OWNER]);
