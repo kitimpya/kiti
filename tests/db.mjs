@@ -14,9 +14,9 @@ export async function freshDb(){
   return db;
 }
 /** Calls a function the way the website does: as the public ("anon") or as a signed-in person. */
-export async function call(db,fn,args={},uid=''){
+export async function call(db,fn,args={},uid='',claims=''){
   if(!/^[a-z_]+$/.test(fn))throw Error('bad name');const names=Object.keys(args);if(names.some(n=>!/^[a-z_]+$/.test(n)))throw Error('bad arg');
-  const vals=names.map(n=>args[n]!==null&&typeof args[n]==='object'?JSON.stringify(args[n]):args[n]);
-  return db.transaction(async t=>{await t.query("select set_config('app.uid',$1,true)",[uid]);await t.exec(`set local role ${uid?'authenticated':'anon'}`);
+  const vals=names.map(n=>args[n]!==null&&typeof args[n]==='object'&&!(Array.isArray(args[n])&&typeof args[n][0]!=='object')?JSON.stringify(args[n]):args[n]);
+  return db.transaction(async t=>{await t.query("select set_config('app.uid',$1,true)",[uid]);await t.query("select set_config('request.jwt.claims',$1,true)",[claims]);await t.exec(`set local role ${uid?'authenticated':'anon'}`);
     return (await t.query(`select public.${fn}(${names.map((n,i)=>`${n}=>$${i+1}`).join(',')}) r`,vals)).rows[0].r});
 }
