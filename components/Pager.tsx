@@ -1,6 +1,6 @@
 'use client';
 // Page numbers, after the pagination component in shadcnspace.
-import {useState} from 'react';import {ChevronLeft,ChevronRight} from 'lucide-react';
+import {useState} from 'react';import {ChevronLeft,ChevronRight} from './Icons';
 export function around(page:number,pages:number):(number|null)[]{
   const keep=new Set([0,pages-1,page-1,page,page+1]);if(page<=2)[1,2,3].forEach(x=>keep.add(x));if(page>=pages-3)[pages-4,pages-3,pages-2].forEach(x=>keep.add(x));
   const list=[...keep].filter(x=>x>=0&&x<pages).sort((a,b)=>a-b),out:(number|null)[]=[];list.forEach((x,i)=>{const gap=i?x-list[i-1]!:1;if(gap===2)out.push(x-1);else if(gap>2)out.push(null);out.push(x)});return out;
