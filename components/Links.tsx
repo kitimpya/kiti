@@ -1,0 +1,8 @@
+'use client';
+import {useState} from 'react';import {Code} from './Settings';
+const ON=[['facebook','paid','Facebook ad'],['instagram','paid','Instagram ad'],['tiktok','paid','TikTok ad'],['twitter','paid','X (Twitter) ad'],['facebook','post','Facebook post'],['instagram','post','Instagram post or bio'],['tiktok','post','TikTok post or bio'],['whatsapp','status','WhatsApp status or group'],['newsletter','email','Email'],['flyer','qr','QR code or flyer']];
+export function Links({domain}:{domain:string}){
+  const [page,setPage]=useState(`https://${domain}/`),[on,setOn]=useState(0),[name,setName]=useState(''),[ad,setAd]=useState('');let link='';const slug=(s:string)=>s.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  try{const u=new URL(page.trim());if(/^https?:$/.test(u.protocol)&&slug(name)){u.searchParams.set('utm_source',ON[on]![0]!);u.searchParams.set('utm_medium',ON[on]![1]!);u.searchParams.set('utm_campaign',slug(name));if(slug(ad))u.searchParams.set('utm_content',slug(ad));link=u.href}}catch{}
+  return <section className="card"><h2>Make a link for an ad or post</h2><p>Use this link so its visits show under the right name. Google Ads links do not need it.</p><div className="form grid"><label>Page to open<input value={page} onChange={e=>setPage(e.target.value)}/></label><label>Where you will use it<select value={on} onChange={e=>setOn(Number(e.target.value))}>{ON.map((o,i)=><option key={i} value={i}>{o[2]}</option>)}</select></label><label>Campaign name<input value={name} onChange={e=>setName(e.target.value)} placeholder="January offer"/></label><label>Ad or photo name (optional)<input value={ad} onChange={e=>setAd(e.target.value)} placeholder="Photo 1"/></label></div>{link&&<Code text={link}/>}</section>;
+}

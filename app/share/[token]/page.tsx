@@ -1,0 +1,1 @@
+import {Shared} from '../../../components/Account';export const metadata={title:'Shared dashboard',robots:{index:false}};export default async function Page({params}:{params:Promise<{token:string}>}){return <Shared token={(await params).token}/>}

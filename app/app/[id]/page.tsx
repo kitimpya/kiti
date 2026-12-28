@@ -1,0 +1,1 @@
+import {OneSite} from '../../../components/Account';export const metadata={title:'Dashboard'};export default async function Page({params}:{params:Promise<{id:string}>}){return <OneSite id={(await params).id}/>}
