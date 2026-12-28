@@ -28,7 +28,6 @@
     if(/^(whatsapp:|https?:\/\/(wa\.me|(api|web|chat)\.whatsapp\.com)\/)/i.test(h))return goal('whatsapp_click');
     try{u=new URL(h)}catch(x){return}
     if(!/^http/.test(u.protocol))return;
-    if(u.hostname=='buy.stripe.com'&&vid&&!u.searchParams.has('client_reference_id')){u.searchParams.set('client_reference_id',vid+'_'+sid);a.href=u.href}
     if(/\.(pdf|zip|xlsx?|docx?|pptx?|csv|apk)$/i.test(u.pathname))goal('download',{file:u.pathname.split('/').pop().slice(0,255)});
     else if(u.hostname.replace(/^www\./,'')!=l.hostname.replace(/^www\./,''))goal('outbound',{to:u.hostname})
   }
@@ -45,7 +44,7 @@
     setInterval(function(){if(d.visibilityState=='visible'&&Date.now()-active<6e5){write('kiti_sid',sid,1800);send('ping')}},6e4)
   }
   function kiti(name,props){if(name=='consent')start();else goal(name,props)}
-  kiti.id=function(){return{visitor_id:vid,session_id:sid}};
+  kiti.meta=function(){return{kiti_visitor_id:vid,kiti_session_id:sid}};
   try{if(/[?&]kiti=ignore/.test(l.search))w.localStorage.setItem('kiti_ignore',1);if(w.localStorage.getItem('kiti_ignore'))site=0}catch(x){}
   w.kiti=kiti;
   if(!site||n.webdriver||n.globalPrivacyControl)return;

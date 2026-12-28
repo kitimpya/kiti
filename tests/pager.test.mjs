@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {transform} from 'esbuild';
+test('page numbers',async()=>{const src=readFileSync(new URL('../components/Pager.tsx',import.meta.url),'utf8'),fn=src.slice(src.indexOf('export function around'),src.indexOf('export function Pager')),{code}=await transform(fn,{loader:'ts',format:'esm'}),{around}=await import('data:text/javascript,'+encodeURIComponent(code));
+  assert.deepEqual(around(0,3),[0,1,2]);assert.deepEqual(around(0,20),[0,1,2,3,null,19]);assert.deepEqual(around(9,20),[0,null,8,9,10,null,19]);assert.deepEqual(around(19,20),[0,null,16,17,18,19]);assert.deepEqual(around(3,20),[0,1,2,3,4,null,19]);assert.deepEqual(around(0,1),[0])});

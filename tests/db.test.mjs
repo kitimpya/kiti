@@ -26,7 +26,7 @@ test('live, visits, journey and funnel',async()=>{
 });
 test('strangers see nothing',async()=>{
   for(const uid of ['',OTHER])for(const [fn,a] of [['stats',range],['live',{p_site:site}],['visits',range],['money',range],['journey',{p_site:site,p_visitor:id(1)}],['funnels',{p_site:site}]])await assert.rejects(call(db,fn,a,uid),/Not found/,fn);
-  for(const [fn,a] of [['site_setup',{p_site:site}],['delete_site',{p_site:site,p_domain:'shop.co.ke'}],['set_stripe_secret',{p_site:site,p_secret:''}]]){await assert.rejects(call(db,fn,a,OTHER),/Not found/,fn);await assert.rejects(call(db,fn,a),/permission denied/,fn)}
+  for(const [fn,a] of [['site_setup',{p_site:site}],['delete_site',{p_site:site,p_domain:'shop.co.ke'}],['set_paystack_secret',{p_site:site,p_secret:''}]]){await assert.rejects(call(db,fn,a,OTHER),/Not found/,fn);await assert.rejects(call(db,fn,a),/permission denied/,fn)}
   assert.deepEqual(await call(db,'my_sites',{},OTHER),[]);await assert.rejects(db.transaction(async t=>{await t.exec('set local role anon');await t.query('select * from kiti.sites')}),/permission denied/);
   await assert.rejects(db.transaction(async t=>{await t.exec('set local role anon');await t.query("select kiti.readable(null,'')")}),/permission denied/);
 });
@@ -39,23 +39,30 @@ test('a super admin sees every website, but only with a confirmed email',async()
   for(const [fn,a] of [['admin_overview',{}],['admin_site',{p_site:site}],['admin_pause',{p_site:site,p_paused:true}]]){await assert.rejects(call(db,fn,a,OWNER),/Not found/);await assert.rejects(call(db,fn,a),/permission denied/)}
   await db.exec("insert into kiti.admins values('boss@example.test')");assert.equal((await call(db,'me',{},OTHER)).admin,false);await assert.rejects(call(db,'admin_overview',{},OTHER),/Not found/);
   await db.exec("update auth.users set email_confirmed_at=now() where email='boss@example.test'");assert.equal((await call(db,'me',{},OTHER)).admin,true);
-  const o=await call(db,'admin_overview',{},OTHER);assert.equal(o.sites[0].owner,'owner@example.test');assert.equal(o.sites[0].live,2);assert.equal(o.users.length,2);assert.equal((await call(db,'stats',range,OTHER)).now.visitors,2);
+  const o=await call(db,'admin_overview',{},OTHER);assert.equal(o.sites[0].owner,'owner@example.test');assert.equal(o.sites[0].live,2);assert.equal(o.users.length,2);assert.equal(o.days.length,30);assert.equal(o.days.at(-1).visitors+o.days.at(-2).visitors,2);assert.equal(o.contacts,1);assert.equal(o.sites[0].contacts,1);assert.equal((await call(db,'stats',range,OTHER)).now.visitors,2);
   await assert.rejects(call(db,'delete_site',{p_site:site,p_domain:'shop.co.ke'},OTHER),/Not found/);await call(db,'admin_pause',{p_site:site,p_paused:true},OTHER);assert.equal(await send(1,1),false);await call(db,'admin_pause',{p_site:site,p_paused:false},OTHER);assert.equal(await send(1,1),true);
   await db.exec('delete from kiti.admins');await assert.rejects(call(db,'stats',range,OTHER),/Not found/);
 });
+test('contacts show the page and the county',async()=>{
+  const r=await call(db,'contacts',range,OWNER);assert.equal(r.whatsapp,1);assert.equal(r.calls,0);assert.deepEqual([r.rows[0].path,r.rows[0].region,r.rows[0].kind,r.rows[0].source],['/','Kisumu','whatsapp_click','ChatGPT']);assert.deepEqual(r.places,[{val:'Kisumu',calls:0,whatsapp:1}]);
+  assert.equal((await call(db,'contacts',{...range,p_kind:'call_click'},OWNER)).total,0);await assert.rejects(call(db,'contacts',range,OTHER),/Not found/);
+  for(const fn of ['create_api_key'])await assert.rejects(call(db,fn,{p_site:site,p_name:'x'},OWNER),/permission denied/);
+});
 test('visitors by channel',async()=>{const t=await call(db,'traffic',{...range,p_unit:'day'},OWNER);assert.equal(Object.values(t).reduce((n,x)=>n+(x.AI||0),0),1);await assert.rejects(call(db,'traffic',{...range,p_unit:'day'},OTHER),/Not found/)});
-test('Stripe messages are checked, linked and never counted twice',async()=>{
-  const secret='whsec_testtesttesttest';await call(db,'set_stripe_secret',{p_site:site,p_secret:secret},OWNER);const now=Math.floor(Date.now()/1000);
-  const hook=(type,object,{at=now,created=now,s=secret}={})=>{const body=JSON.stringify({type,created,data:{object}});return call(db,'stripe_event',{p_key:key,p_payload:body,p_signature:`t=${at},v1=${crypto.createHmac('sha256',s).update(at+'.'+body).digest('hex')}`})};
-  assert.equal(await hook('invoice.paid',{},{s:'whsec_wrongwrongwrong'}),400);assert.equal(await hook('invoice.paid',{},{at:now-900}),400);
-  // The invoice arrives before the message that links it to a visitor.
-  const inv={id:'in_1',currency:'kes',amount_paid:300000,billing_reason:'subscription_create',parent:{subscription_details:{subscription:'sub_1'}}};
-  for(let i=0;i<2;i++)assert.equal(await hook('invoice.paid',inv),200);
-  const sub=st=>({id:'sub_1',currency:'kes',status:st,items:{data:[{quantity:1,price:{unit_amount:300000,recurring:{interval:'month',interval_count:1}}}]}});
-  await hook('customer.subscription.updated',sub('active'),{created:now});await hook('customer.subscription.created',sub('incomplete'),{created:now-60});
-  await hook('checkout.session.completed',{mode:'subscription',subscription:'sub_1',currency:'kes',client_reference_id:id(2)+'_'+id(2)});
-  let m=await call(db,'money',range,OWNER);assert.equal(m.mrr,3000);assert.equal(m.new,1);assert.equal(m.split.new,3000);assert.equal(m.by_source[0].source,'Google');assert.equal(m.history.at(-1).mrr,3000);assert.ok(m.recent.some(x=>x.amount===3000&&x.source==='Google'));
-  await hook('customer.subscription.deleted',sub('canceled'),{created:now+1});m=await call(db,'money',range,OWNER);assert.equal(m.mrr,0);
-  await hook('checkout.session.completed',{id:'cs_1',mode:'payment',payment_status:'paid',payment_intent:'pi_1',amount_total:5000,currency:'usd',metadata:{kiti_visitor_id:id(2)}});assert.deepEqual((await call(db,'stats',range,OWNER)).other_currencies,['USD']);
+test('Paystack messages are checked, linked and never counted twice',async()=>{
+  const secret='whsec_testtesttesttest';await assert.rejects(call(db,'set_paystack_secret',{p_site:site,p_secret:'sk_live_abcdefghijkl'},OWNER),/whsec_/);await call(db,'set_paystack_secret',{p_site:site,p_secret:secret},OWNER);assert.equal((await call(db,'site_setup',{p_site:site},OWNER)).paystack,true);const now=Math.floor(Date.now()/1000),iso=s=>new Date((now+s)*1000).toISOString();
+  const hook=(event,data,{at=now,s=secret}={})=>{const body=JSON.stringify({event,data:{domain:'live',...data}});return call(db,'paystack_event',{p_key:key,p_payload:body,p_signature:`t=${at},v1=whk_old:${'0'.repeat(128)},v1=whk_1:${crypto.createHmac('sha512',s).update(at+'.'+body).digest('hex')}`})};
+  const m=()=>call(db,'money',range,OWNER),customer={customer_code:'CUS_1'};
+  assert.equal(await hook('charge.success',{},{s:'whsec_wrongwrongwrong'}),401);assert.equal(await hook('charge.success',{},{at:now-900}),401);
+  // Metadata can be an object, text or the number 0. Paystack repeats messages, and test payments do not count.
+  const one={id:1,reference:'ref_one',amount:450000,currency:'KES',metadata:JSON.stringify({kiti_visitor_id:id(1),kiti_session_id:id(1)}),plan:{},paid_at:iso(-50),customer};for(let i=0;i<2;i++)assert.equal(await hook('charge.success',one),200);assert.equal(await hook('charge.success',{...one,reference:'t1',domain:'test'}),200);
+  let r=await call(db,'stats',range,OWNER);assert.equal(r.now.revenue,4500);assert.equal(r.groups.source[0].revenue,4500);
+  // No metadata: the visitor comes back with the reference in the address, before or after Paystack's message.
+  await hook('charge.success',{reference:'ref_two',amount:100000,currency:'KES',metadata:0,plan:{},paid_at:iso(-40),customer});assert.equal((await call(db,'stats',range,OWNER)).unlinked,1000);await send(2,2,{path:'/thanks',payref:'ref_two'});assert.equal((await call(db,'stats',range,OWNER)).unlinked,0);
+  const plan={plan_code:'PLN_1',interval:'quarterly',amount:900000,currency:'KES'};await send(2,2,{path:'/thanks',payref:'ref_sub'});
+  await hook('subscription.create',{subscription_code:'SUB_1',status:'active',plan,customer,created_at:iso(-20)});await hook('charge.success',{reference:'ref_sub',amount:900000,currency:'KES',metadata:0,plan,customer,paid_at:iso(-25)});await hook('charge.success',{reference:'ref_sub2',amount:900000,currency:'KES',metadata:0,plan,customer,paid_at:iso(-10)});
+  let x=await m();assert.equal(x.mrr,3000);assert.equal(x.arr,36000);assert.equal(x.new,1);assert.equal(x.split.renewal,9000);assert.equal(x.by_source[0].source,'Google');assert.equal(x.recent.filter(p=>p.source==='Google').length,3);
+  await hook('refund.processed',{transaction_reference:'ref_one',refund_reference:'9',amount:'50000',currency:'KES'});await hook('subscription.disable',{status:'complete',plan,customer});await hook('subscription.create',{status:'active',plan,customer,created_at:iso(-20)});x=await m();assert.equal(x.mrr,0);assert.equal(x.canceled,1);assert.equal(x.split.refund,-500);
+  for(const fn of ['stripe_event'])await assert.rejects(call(db,fn,{p_key:key,p_payload:'{}',p_signature:''},OWNER),/permission denied/);
 });
 test('deleting a website removes its data',async()=>{await assert.rejects(call(db,'delete_site',{p_site:site,p_domain:'x'},OWNER),/does not match/);await call(db,'delete_site',{p_site:site,p_domain:'shop.co.ke'},OWNER);for(const t of ['kiti.sessions','kiti.events','kiti.payments','kiti.subscriptions','vault.secrets'])assert.equal((await db.query(`select count(*)::int n from ${t}`)).rows[0].n,0,t)});
