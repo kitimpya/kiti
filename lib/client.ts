@@ -13,10 +13,16 @@ async function ask<T>(fn:string,args:object):Promise<T>{
   if(!r.ok){let m='';try{m=(JSON.parse(text) as {message?:string}).message||''}catch{}throw Error(m||'Kiti could not load this. Try again.')}
   return (text?JSON.parse(text):null) as T;
 }
+/** Answers from this visit to the dashboard. Going back to a page or a date shows them at once, while fresh ones load. Only in this tab, and gone when it closes. */
+const memory=new Map<string,unknown>(),keep=(s:string,d:unknown)=>{memory.delete(s);memory.set(s,d);if(memory.size>60)memory.delete(memory.keys().next().value!)};
+export const forget=()=>memory.clear();
+// "The last 7 days" moves by the minute. It is still the same question, so it is remembered by the hour.
+const slotOf=(fn:string,key:string)=>fn+key.replace(/(T\d\d):\d\d:\d\d(\.\d+)?Z/g,'$1');
 /** Loads data, keeps the old data on screen while new data arrives, and can repeat while the page is visible. */
 export function useCall<T>(fn:string,args:object|null,every=0){
-  const [data,setData]=useState<T|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(true),turn=useRef(0),key=args?JSON.stringify(args):'';
-  const load=useCallback(async(quiet=false)=>{if(!key)return;const mine=++turn.current;if(!quiet)setBusy(true);try{const r=await call<T>(fn,JSON.parse(key));if(mine===turn.current){setData(r);setError('')}}catch(e){if(mine===turn.current&&!quiet)setError((e as Error).message)}if(mine===turn.current)setBusy(false)},[fn,key]);
+  const key=args?JSON.stringify(args):'',slot=key&&slotOf(fn,key),[got,setGot]=useState<{slot:string;d:T}|null>(null),[error,setError]=useState(''),[done,setDone]=useState(''),turn=useRef(0);
+  const held=slot&&got?.slot!==slot&&memory.has(slot)?memory.get(slot) as T:undefined,data=held!==undefined?held:got?got.d:null,busy=!slot||(done!==slot&&held===undefined);
+  const load=useCallback(async(quiet=false)=>{if(!key)return;const mine=++turn.current,s=slotOf(fn,key);try{const r=await call<T>(fn,JSON.parse(key));keep(s,r);if(mine===turn.current){setGot({slot:s,d:r});setError('')}}catch(e){if(mine===turn.current&&!quiet)setError((e as Error).message)}if(mine===turn.current)setDone(s)},[fn,key]);
   useEffect(()=>{void load();if(!every)return;const t=setInterval(()=>{if(document.visibilityState==='visible')void load(true)},every);return()=>clearInterval(t)},[load,every]);
   return {data,error,busy,load};
 }
