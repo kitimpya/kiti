@@ -39,9 +39,14 @@ test('a super admin sees every website, but only with a confirmed email',async()
   for(const [fn,a] of [['admin_overview',{}],['admin_site',{p_site:site}],['admin_pause',{p_site:site,p_paused:true}]]){await assert.rejects(call(db,fn,a,OWNER),/Not found/);await assert.rejects(call(db,fn,a),/permission denied/)}
   await db.exec("insert into kiti.admins values('boss@example.test')");assert.equal((await call(db,'me',{},OTHER)).admin,false);await assert.rejects(call(db,'admin_overview',{},OTHER),/Not found/);
   await db.exec("update auth.users set email_confirmed_at=now() where email='boss@example.test'");assert.equal((await call(db,'me',{},OTHER)).admin,true);
-  const o=await call(db,'admin_overview',{},OTHER);assert.equal(o.sites[0].owner,'owner@example.test');assert.equal(o.sites[0].live,2);assert.equal(o.users.length,2);assert.equal((await call(db,'stats',range,OTHER)).now.visitors,2);
+  const o=await call(db,'admin_overview',{},OTHER);assert.equal(o.sites[0].owner,'owner@example.test');assert.equal(o.sites[0].live,2);assert.equal(o.users.length,2);assert.equal(o.days.length,30);assert.equal(o.days.at(-1).visitors+o.days.at(-2).visitors,2);assert.equal(o.contacts,1);assert.equal(o.sites[0].contacts,1);assert.equal((await call(db,'stats',range,OTHER)).now.visitors,2);
   await assert.rejects(call(db,'delete_site',{p_site:site,p_domain:'shop.co.ke'},OTHER),/Not found/);await call(db,'admin_pause',{p_site:site,p_paused:true},OTHER);assert.equal(await send(1,1),false);await call(db,'admin_pause',{p_site:site,p_paused:false},OTHER);assert.equal(await send(1,1),true);
   await db.exec('delete from kiti.admins');await assert.rejects(call(db,'stats',range,OTHER),/Not found/);
+});
+test('contacts show the page and the county',async()=>{
+  const r=await call(db,'contacts',range,OWNER);assert.equal(r.whatsapp,1);assert.equal(r.calls,0);assert.deepEqual([r.rows[0].path,r.rows[0].region,r.rows[0].kind,r.rows[0].source],['/','Kisumu','whatsapp_click','ChatGPT']);assert.deepEqual(r.places,[{val:'Kisumu',calls:0,whatsapp:1}]);
+  assert.equal((await call(db,'contacts',{...range,p_kind:'call_click'},OWNER)).total,0);await assert.rejects(call(db,'contacts',range,OTHER),/Not found/);
+  for(const fn of ['create_api_key'])await assert.rejects(call(db,fn,{p_site:site,p_name:'x'},OWNER),/permission denied/);
 });
 test('visitors by channel',async()=>{const t=await call(db,'traffic',{...range,p_unit:'day'},OWNER);assert.equal(Object.values(t).reduce((n,x)=>n+(x.AI||0),0),1);await assert.rejects(call(db,'traffic',{...range,p_unit:'day'},OTHER),/Not found/)});
 test('Stripe messages are checked, linked and never counted twice',async()=>{
