@@ -1,5 +1,6 @@
 /** Newest first. Date, headline, what changed. Also change the date of /changelog in lib/pages.ts. */
 export const CHANGES:[string,string,string[]][]=[
+['2026-12-29','Music buttons on the live globe',['Pause, louder, quieter and sound off.','Hide the player with the music button. The song goes on from the same place when you open it again.','Move the player below the map, so nothing covers it.']],
 ['2026-12-29','Share your live globe',['Make a link that lets anyone watch your globe, without seeing your pages, calls or sales.','Press a face to open a card: where they came from, the page, the time here and how likely they are to contact you.','Pinch with two fingers to zoom. Left alone, the globe turns by itself.','Visitors have friendly names, like Amber Giraffe. The names are random.']],
 ['2026-12-29','A page for our logo and colours',['Download the Kiti logo and icons, and copy the colours, on the Brand page.','A sharper icon in browser tabs and search results.']],
 ['2026-12-29','Pay for Kiti with M-Pesa or card',['A new page, Your plan, shows your free days, your websites and your visits.','Pay for one month or one year on Paystack. Nothing renews by itself.','A reminder appears at the top from 5 days before your time ends.','Change plan at any time. The days you have left keep their value.']],
