@@ -1,12 +1,12 @@
 'use client';
-import {useEffect,useState,type ReactNode} from 'react';import {call,useCall,type Site} from '../lib/client';import {HOME} from '../lib/config';import {goalName} from '../lib/words.mjs';
+import {useEffect,useState,type ReactNode} from 'react';import {call,useCall,type Site} from '../lib/client';import {HOME} from '../lib/config';import {goalName} from '../lib/words.mjs';import {Verify} from './Verify';
 export const CURRENCIES=['KES','USD','EUR','GBP','UGX','TZS','RWF','NGN','GHS','ZAR','INR','AED'];
 export function Copy({text,label='Copy'}:{text:string;label?:string}){const [ok,setOk]=useState('');return <button type="button" onClick={()=>void navigator.clipboard.writeText(text).then(()=>setOk('Copied'),()=>setOk('Select it and copy'))}>{ok||label}</button>}
 export function Code({text}:{text:string}){return <div className="code"><pre>{text}</pre><Copy text={text}/></div>}
 export function snippet(key:string){return `<script defer data-site="${key}" src="${HOME}/k.js"></script>`}
 export function Install({site,onSeen}:{site:Site;onSeen?:()=>void}){
   const {data}=useCall<Site[]>('my_sites',{},onSeen?4000:0),seen=!!data?.find(s=>s.id===site.id)?.first_event_at;useEffect(()=>{if(seen&&onSeen)onSeen()},[seen,onSeen]);
-  return <section className="card"><h2>Add this line to {site.domain}</h2><p>Paste it once, before <code>&lt;/head&gt;</code>. It works on WordPress, Shopify, Next.js, Tag Manager and plain HTML. <a href="/docs">See the steps for each.</a></p><Code text={snippet(site.key)}/>{onSeen&&<p className="wait" role="status"><i className="pulse"/>Waiting for the first visitor. Open {site.domain} and this page moves on by itself.</p>}</section>;
+  return <section className="card"><h2>Add this line to {site.domain}</h2><p>Paste it once, before <code>&lt;/head&gt;</code>. It works on WordPress, Shopify, Next.js, Tag Manager and plain HTML. <a href="/docs">See the steps for each.</a></p><Code text={snippet(site.key)}/><Verify site={site}/>{onSeen&&<p className="wait" role="status"><i className="pulse"/>Waiting for the first visitor. Open {site.domain} and this page moves on by itself.</p>}</section>;
 }
 const Block=({title,text,children}:{title:string;text:ReactNode;children:ReactNode})=><section className="card"><h2>{title}</h2><p>{text}</p>{children}</section>;
 type Setup={paystack:boolean};
