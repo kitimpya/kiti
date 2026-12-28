@@ -65,4 +65,12 @@ test('Paystack messages are checked, linked and never counted twice',async()=>{
   await hook('refund.processed',{transaction_reference:'ref_one',refund_reference:'9',amount:'50000',currency:'KES'});await hook('subscription.disable',{status:'complete',plan,customer});await hook('subscription.create',{status:'active',plan,customer,created_at:iso(-20)});x=await m();assert.equal(x.mrr,0);assert.equal(x.canceled,1);assert.equal(x.split.refund,-500);
   for(const fn of ['stripe_event'])await assert.rejects(call(db,fn,{p_key:key,p_payload:'{}',p_signature:''},OWNER),/permission denied/);
 });
+test('the footer counter gives totals only, and only for kiti.co.ke',async()=>{
+  let n=await call(db,'kiti_now');assert.deepEqual([n.people,n.places,n.minutes.length],[0,[],30]);
+  await db.query("insert into kiti.sites(key,owner_id,name,domain) values('kitihome',$1,'Kiti','kiti.co.ke')",[OWNER]);
+  const go=(v,x)=>call(db,'collect',{p:{key:'kitihome',host:'www.kiti.co.ke',vid:id(v),sid:id(v),kind:'page',path:'/',country:'KE',region:'Nairobi',...x}});
+  await go(90);await go(90,{path:'/docs'});await go(91);await go(92,{country:'UG',region:'Kampala'});n=await call(db,'kiti_now');
+  assert.equal(n.people,3);assert.equal(n.minutes.reduce((a,b)=>a+b),3);assert.deepEqual(n.places,[{n:2,region:'Nairobi',country:'KE'},{n:1,region:'',country:'UG'}]);assert.deepEqual(Object.keys(n).sort(),['minutes','people','places']);
+  await db.query("delete from kiti.sites where key='kitihome'");
+});
 test('deleting a website removes its data',async()=>{await assert.rejects(call(db,'delete_site',{p_site:site,p_domain:'x'},OWNER),/does not match/);await call(db,'delete_site',{p_site:site,p_domain:'shop.co.ke'},OWNER);for(const t of ['kiti.sessions','kiti.events','kiti.payments','kiti.subscriptions','vault.secrets'])assert.equal((await db.query(`select count(*)::int n from ${t}`)).rows[0].n,0,t)});
