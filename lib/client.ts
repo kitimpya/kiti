@@ -3,7 +3,12 @@ import {AuthClient} from '@supabase/auth-js';import {useCallback,useEffect,useRe
 // Kiti needs sign-in and function calls only, so it leaves out the rest of the Supabase toolkit. Sessions are saved under the same name as before.
 const open=(extra:object={})=>new AuthClient({url:SUPABASE_URL+'/auth/v1',headers:{apikey:SUPABASE_KEY},storageKey:`sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`,autoRefreshToken:true,persistSession:true,detectSessionInUrl:true,flowType:'implicit',...extra});
 export const db={auth:open()};
-export async function call<T>(fn:string,args:object={}):Promise<T>{
+// The live page, the bell and the menu ask for the same thing. One answer serves them all for two seconds.
+const just=new Map<string,{at:number;got:Promise<unknown>}>();
+export function call<T>(fn:string,args:object={}):Promise<T>{
+  if(fn!=='live')return ask<T>(fn,args);const k=JSON.stringify(args),old=just.get(k);if(old&&Date.now()-old.at<2000)return old.got as Promise<T>;const got=ask<T>(fn,args);just.clear();just.set(k,{at:Date.now(),got});return got;
+}
+async function ask<T>(fn:string,args:object):Promise<T>{
   const token=(await db.auth.getSession()).data.session?.access_token,r=await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(args)}),text=await r.text();
   if(!r.ok){let m='';try{m=(JSON.parse(text) as {message?:string}).message||''}catch{}throw Error(m||'Kiti could not load this. Try again.')}
   return (text?JSON.parse(text):null) as T;
