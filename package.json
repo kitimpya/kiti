@@ -9,18 +9,16 @@
   "scripts": {
     "dev": "next dev",
     "script": "node scripts/build-script.mjs",
-    "build": "node scripts/build-script.mjs && next build",
-    "start": "next start",
+    "build": "node scripts/build-script.mjs && next build && node scripts/pack.mjs",
+    "start": "node --max-old-space-size=160 --max-semi-space-size=4 .next/standalone/server.js",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
     "demo": "node tests/fake-supabase.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",
-    "@fontsource-variable/mona-sans": "^6.0.1",
-    "@fontsource-variable/onest": "6.0.1",
     "@primer/octicons-react": "^19.44.0",
-    "@supabase/supabase-js": "2.121.0",
+    "@supabase/auth-js": "2.121.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "next": "16.5.3",

@@ -1,1 +1,3 @@
-import {HOME} from '../lib/config';export default function sitemap(){return ['/','/docs'].map(u=>({url:HOME+u}))}
+import type {MetadataRoute} from 'next';import {FILM} from '../content/film';import {HOME} from '../lib/config';import {PAGES,picture} from '../lib/pages';
+export const dynamic='force-static';
+export default function sitemap():MetadataRoute.Sitemap{return [...PAGES.map(p=>({url:HOME+p.path,lastModified:p.date,images:[HOME+picture(p.path)],...(p.path==='/tour'?{videos:[{title:'Kiti: a short tour',thumbnail_loc:HOME+'/demo.jpg',description:'Visitors arriving, a WhatsApp tap with its page and county, and the ad that brought the sale.',content_loc:HOME+'/demo.mp4',duration:FILM.seconds,publication_date:FILM.date}]}:{})})),{url:HOME+'/signup'}]}
