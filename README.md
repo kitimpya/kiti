@@ -20,7 +20,7 @@ One line on a customer's website:
 | Charts and interface pieces | Recharts, shadcnspace and ReUI (see THIRD-PARTY.md) |
 | Database, accounts | Supabase (Postgres) |
 | Hosting | Vercel, or any server that runs Docker |
-| Places | DB-IP City Lite (CC BY 4.0) for Kenyan counties, Cloudflare or Vercel for countries |
+| Places | IPGeolocation.io for Kenyan counties when `IPGEO_API_KEY` is set, DB-IP City Lite (CC BY 4.0) otherwise, Cloudflare or Vercel for countries |
 
 The app runs without secret keys. To sell plans it needs one, `PAYSTACK_SECRET_KEY`, set in the hosting only (see `.env.example`). Paystack signing secrets are kept encrypted in Supabase Vault.
 

@@ -37,3 +37,4 @@ body:has(.shell){background:#f1f4ee}.shell{--disp:'Mona Sans Variable','Onest Va
 .open-steps{display:grid;gap:20px;margin-top:18px}.open-steps>li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:12px}.open-steps>li p{color:var(--soft);max-width:70ch}.step-tick{color:#a9b8af;padding-top:1px}.step-tick.on{color:var(--good)}.plan-cell small{display:block;margin-top:3px;white-space:nowrap}
 @media(max-width:1000px){.pick-plan{grid-template-columns:minmax(0,1fr)}.plan-now{grid-template-columns:minmax(0,1fr)}.shell .stats.four-up{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.plan-note{flex-wrap:wrap}.plan-note span{flex-basis:70%}.plan-note .btn{width:100%;justify-content:center;min-height:44px}}
+.finder{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.finder p{flex:1 1 320px;margin:0}
