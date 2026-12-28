@@ -22,7 +22,7 @@ One line on a customer's website:
 | Hosting | Vercel, or any server that runs Docker |
 | Places | DB-IP City Lite (CC BY 4.0) for Kenyan counties, Cloudflare or Vercel for countries |
 
-The app needs no secret keys. Stripe signing secrets are kept encrypted in Supabase Vault.
+The app needs no secret keys. Paystack signing secrets are kept encrypted in Supabase Vault.
 
 ## Run it
 
@@ -47,4 +47,4 @@ Vercel: import this repository and press Deploy. Docker: `docker build -t kiti .
 
 ## Not built yet
 
-Session replay, Google Search Console, team members, AI crawler tracking, M-Pesa payments, charging your own customers.
+Session replay, Google Search Console, team members, AI crawler tracking, sending the product emails by themselves, charging your own customers.

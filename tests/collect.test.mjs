@@ -12,4 +12,5 @@ test('cleans messages',()=>{
   assert.equal(run({},{origin:'https://evil.com'}),null);assert.equal(run({kind:'x'}),null);assert.equal(run({url:'javascript:1'}),null);assert.equal(run({},{'user-agent':'Mozilla/5.0 (compatible; GPTBot/1.2)'}),null);
   assert.equal(run({},{'cf-ipcountry':'UG','cf-connecting-ip':'41.90.0.1'}).region,'');assert.equal(run({},{'x-vercel-ip-country':'DE','x-vercel-ip-city':'M%C3%BCnchen'}).city,'München');
 });
+test('Paystack reference',()=>{assert.equal(run({url:S+'thanks?trxref=T_12.a&reference=T_12.a'}).payref,'T_12.a');assert.equal(run({url:S+'thanks?reference=T_12'}).payref,undefined);assert.equal(run({url:S+'thanks?trxref=a@b.co&reference=a@b.co'}).payref,undefined)});
 test('phones and counties',()=>{assert.equal(osOf(UA)+browserOf(UA)+deviceOf(UA),'iPhoneSafariPhone');assert.equal(countyOf('41.90.0.1'),'Nairobi');assert.equal(countyOf('8.8.8.8'),'')});
