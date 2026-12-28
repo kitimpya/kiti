@@ -1,5 +1,6 @@
 /** Newest first. Date, headline, what changed. Also change the date of /changelog in lib/pages.ts. */
 export const CHANGES:[string,string,string[]][]=[
+['2026-12-29','A sharper globe',['New, finer pictures of the Earth, with a close-up of Kenya and its neighbours.','The globe stays sharp while it turns, also on large screens.','A note on the visitor card for phones, where the county can be wrong.']],
 ['2026-12-29','Music buttons on the live globe',['Pause, louder, quieter and sound off.','Hide the player with the music button. The song goes on from the same place when you open it again.','Move the player below the map, so nothing covers it.']],
 ['2026-12-29','Share your live globe',['Make a link that lets anyone watch your globe, without seeing your pages, calls or sales.','Press a face to open a card: where they came from, the page, the time here and how likely they are to contact you.','Pinch with two fingers to zoom. Left alone, the globe turns by itself.','Visitors have friendly names, like Amber Giraffe. The names are random.']],
 ['2026-12-29','A page for our logo and colours',['Download the Kiti logo and icons, and copy the colours, on the Brand page.','A sharper icon in browser tabs and search results.']],
