@@ -75,7 +75,7 @@ test('a payment secret can be saved and used but never read back',async()=>{
 });
 test('only the listed functions are open, and tables are closed',async()=>{
   const open=async r=>(await db.query("select p.proname from pg_proc p where p.pronamespace='public'::regnamespace and has_function_privilege($1,p.oid,'execute') order by 1",[r])).rows.map(x=>x.proname);
-  assert.deepEqual(await open('anon'),['collect','contacts','funnel','funnels','goal_detail','journey','kiti_now','live','money','paystack_event','shared_site','stats','traffic','visits']);
+  assert.deepEqual(await open('anon'),['billing_event','collect','contacts','funnel','funnels','goal_detail','journey','kiti_now','live','money','paystack_event','shared_site','stats','traffic','visits']);
   assert.equal((await db.query("select count(*)::int n from pg_proc p where p.pronamespace='kiti'::regnamespace and (has_function_privilege('anon',p.oid,'execute') or has_function_privilege('authenticated',p.oid,'execute'))")).rows[0].n,0);
   assert.equal((await db.query("select count(*)::int n from pg_proc p where p.pronamespace in ('public'::regnamespace,'kiti'::regnamespace) and p.prosecdef and coalesce(array_to_string(p.proconfig,','),'') not like '%search_path=%'")).rows[0].n,0);
   assert.equal((await db.query("select count(*)::int n from pg_class c where c.relnamespace='kiti'::regnamespace and c.relkind='r' and not c.relrowsecurity")).rows[0].n,0);

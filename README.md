@@ -22,7 +22,7 @@ One line on a customer's website:
 | Hosting | Vercel, or any server that runs Docker |
 | Places | DB-IP City Lite (CC BY 4.0) for Kenyan counties, Cloudflare or Vercel for countries |
 
-The app needs no secret keys. Paystack signing secrets are kept encrypted in Supabase Vault.
+The app runs without secret keys. To sell plans it needs one, `PAYSTACK_SECRET_KEY`, set in the hosting only (see `.env.example`). Paystack signing secrets are kept encrypted in Supabase Vault.
 
 ## Run it
 
