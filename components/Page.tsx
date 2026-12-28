@@ -9,7 +9,7 @@ export function Page({path,h1,lead,side,children,next=[],article=false,facts=[],
     <div className="p-front"><Top><Menu/></Top><div className={'wrap p-hero'+(side?' two-up':'')}><div><Crumbs path={path}/><h1>{h1}</h1><p>{lead}</p></div>{side&&<div className="p-side">{side}</div>}</div></div>
     <main className="wrap p-body">{children}{article&&<p className="when-by">Written by the Kiti team. Updated <time dateTime={p.date}>{day(p.date)}</time>.</p>}</main>
     {next.length>0&&<section className="wrap p-next"><h2>Read next</h2><Rows paths={next}/></section>}
-    {start&&<div className="last"><div className="wrap"><h2>See it on your own website</h2><div><StartForm id="site-end"/><p>One line of code. No card needed.</p></div></div></div>}<Foot/></div>}
+    {start&&<div className="last"><div className="wrap"><h2>See it on your own website</h2><div><StartForm id="site-end"/></div></div></div>}<Foot/></div>}
 /** Pages as full-width rows: name, what it is, arrow. */
 export const Rows=({paths}:{paths:string[]})=><ul className="p-rows">{paths.map(x=>{const p=page(x);return <li key={x}><a href={x}><h3>{p.name}</h3><p>{p.about}</p><ArrowRightIcon size={24}/></a></li>})}</ul>;
 export const Shot=({name,alt,w=1280,h=800,first=false}:{name:string;alt:string;w?:number;h?:number;first?:boolean})=><figure className="shot"><img src={`/shots/${name}.webp`} alt={alt} width={w} height={h} loading={first?'eager':'lazy'} fetchPriority={first?'high':'auto'} decoding="async"/><figcaption>Example data</figcaption></figure>;

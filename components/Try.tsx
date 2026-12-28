@@ -4,7 +4,7 @@ type Step=[Icon,string,string];
 type Row={name:string;visitors:number;sales:number;who:string;steps:Step[]};
 const ROWS:Row[]=[
   {name:'Facebook',visitors:1240,sales:31000,who:'A visitor from Nakuru',steps:[[MegaphoneIcon,'Clicked a post','14:02'],[EyeIcon,'Opened the shop','14:02'],[XCircleIcon,'Left after 11 seconds','14:02']]},
-  {name:'Google Ads',visitors:812,sales:412000,who:'A visitor from Kajiado',steps:[[MegaphoneIcon,'Clicked your ad','09:41'],[EyeIcon,'Looked at a welding machine','09:42'],[CommentIcon,'Tapped WhatsApp','09:46'],[CreditCardIcon,'Paid KES 32,000','11:15']]},
+  {name:'Google Ads',visitors:812,sales:412000,who:'A visitor from Kajiado',steps:[[MegaphoneIcon,'Clicked your ad','09:41'],[EyeIcon,'Looked at a welding machine','09:42'],[CommentIcon,'Tapped WhatsApp','09:46'],[CreditCardIcon,'Paid KES 32,000 by M-Pesa','11:15']]},
   {name:'Google',visitors:640,sales:288500,who:'A visitor from Kiambu',steps:[[SearchIcon,'Searched on Google','16:20'],[EyeIcon,'Looked at a cordless drill','16:21'],[DeviceMobileIcon,'Tapped Call','16:24'],[CreditCardIcon,'Paid KES 14,500','17:05']]},
   {name:'TikTok',visitors:534,sales:0,who:'A visitor from Nairobi',steps:[[MegaphoneIcon,'Clicked a video','20:11'],[EyeIcon,'Opened the home page','20:11'],[XCircleIcon,'Left after 6 seconds','20:11']]},
   {name:'ChatGPT',visitors:118,sales:126000,who:'A visitor from Mombasa',steps:[[CommentIcon,'Asked ChatGPT','10:30'],[EyeIcon,'Looked at a generator','10:31'],[CommentIcon,'Tapped WhatsApp','10:33'],[CreditCardIcon,'Paid KES 58,000','12:48']]}];

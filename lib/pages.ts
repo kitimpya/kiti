@@ -1,4 +1,4 @@
-import type {Metadata} from 'next';import {HOME} from './config';
+import type {Metadata} from 'next';import {PLANS} from '../content/plans';import {HOME} from './config';
 /** Every public page, once. The sitemap, llms.txt, menus, breadcrumbs and share pictures all read this list. Change `date` when a page's text really changes. */
 export type P={path:string;name:string;title:string;about:string;date:string;parent?:string;home?:boolean};
 const D='2026-12-28';
@@ -26,7 +26,7 @@ export const PAGES:P[]=[
   {path:'/compare',name:'Compare',title:'Website analytics tools compared for Kenya',about:'Kiti, Google Analytics, Plausible, Matomo, Microsoft Clarity and Cloudflare side by side: price, WhatsApp taps, M-Pesa sales, cookies.',date:D},
   {path:'/compare/google-analytics',name:'Kiti and Google Analytics',title:'Kiti vs Google Analytics: which one do you need?',about:'An honest comparison for Kenyan businesses: what Google Analytics does better, what Kiti does better, and when to use both.',date:D,parent:'/compare'},
   {path:'/alternatives',name:'Alternatives',title:'Google Analytics alternatives for businesses in Kenya',about:'Five other ways to measure a website, what each one is good at, what it costs, and how to choose if you sell by phone or WhatsApp.',date:D},
-  {path:'/pricing',name:'Pricing',title:'Kiti pricing',about:'Kiti costs KES 0 today and does not ask for a card. See everything that is included.',date:D},
+  {path:'/pricing',name:'Pricing',title:'Kiti pricing: website analytics from KES 500 a month',about:'Plans in Kenya shillings from KES 500 a month. 14-day free trial, no card required. Every plan has county, WhatsApp, ad and M-Pesa tracking.',date:D},
   {path:'/documentation',name:'Documentation',title:'Documentation: set up Kiti',about:'How to add Kiti to a website, track goals, link Paystack payments, and what is stored.',date:D},
   {path:'/glossary',name:'Glossary',title:'Website analytics and ads words, explained simply',about:'UTM, CPC, conversion, bounce rate, MRR and 27 more words you meet in ads and analytics, in plain English with Kenyan examples.',date:D},
   {path:'/tour',name:'Tour',title:'Watch Kiti: a short tour',about:'See Kiti at work in under a minute: visitors arriving, a WhatsApp tap, and the ad that brought the sale.',date:D},
@@ -43,4 +43,4 @@ export function graph(path:string,more:object[]=[],kind='WebPage'){const p=page(
   return {'@context':'https://schema.org','@graph':[{'@type':kind,'@id':url+'#page',url,name:p.title,description:p.about,inLanguage:'en-KE',dateModified:p.date,isPartOf:{'@id':HOME+'/#site'},publisher:{'@id':HOME+'/#kiti'},primaryImageOfPage:{'@type':'ImageObject',url:HOME+picture(path)},...(path==='/'?{}:{breadcrumb:{'@id':url+'#crumbs'}})},
     {'@type':'WebSite','@id':HOME+'/#site',url:HOME+'/',name:'Kiti',alternateName:'Kiti Analytics',inLanguage:'en-KE',publisher:{'@id':HOME+'/#kiti'}},ORG,
     ...(path==='/'?[]:[{'@type':'BreadcrumbList','@id':url+'#crumbs',itemListElement:crumbs(path).map((c,i)=>({'@type':'ListItem',position:i+1,name:c.name,item:HOME+(c.path==='/'?'/':c.path)}))}]),...more]}}
-export const APP={'@type':'WebApplication','@id':HOME+'/#app',name:'Kiti',url:HOME+'/',applicationCategory:'BusinessApplication',operatingSystem:'Any, in a web browser',description:'Website analytics that shows where each visitor came from and whether they called, sent a WhatsApp or paid.',offers:{'@type':'Offer',price:'0',priceCurrency:'KES'},publisher:{'@id':HOME+'/#kiti'}};
+export const APP={'@type':'WebApplication','@id':HOME+'/#app',name:'Kiti',url:HOME+'/',applicationCategory:'BusinessApplication',operatingSystem:'Any, in a web browser',description:'Website analytics that shows where each visitor came from and whether they called, sent a WhatsApp or paid.',offers:PLANS.map(p=>({'@type':'Offer',name:p.name,price:String(p.price),priceCurrency:'KES',url:HOME+'/pricing',priceSpecification:{'@type':'UnitPriceSpecification',price:String(p.price),priceCurrency:'KES',unitText:'month'}})),publisher:{'@id':HOME+'/#kiti'}};

@@ -1,7 +1,7 @@
 import {Page} from '../../../components/Page';import {meta} from '../../../lib/pages';
 export const metadata=meta('/alternatives');
 const A:[string,string,string,string,string][]=[
-  ['Kiti','You sell by WhatsApp, phone or M-Pesa','KES 0 today','Every WhatsApp and call tap is listed with its page, county and ad. Paystack sales show by source.','No recordings of visits, and no team accounts yet. It is new.'],
+  ['Kiti','You sell by WhatsApp, phone or M-Pesa','From KES 500 a month, after 14 free days','Every WhatsApp and call tap is listed with its page, county and ad. Paystack sales show by source.','It is not free, it has no recordings of visits and no team accounts yet, and it is new.'],
   ['Plausible','You want simple numbers without cookies','From $9 a month','One clean page, no cookies, and data kept in Europe. Links that leave your website are counted without setup.','You pay in dollars by card. Sales by source are in a higher plan.'],
   ['Matomo','Your data must stay on your own server','Free on your server, or from 29 a month in their cloud','The closest to Google Analytics in features, and you can own all of it.','Someone must look after the server and its updates.'],
   ['Microsoft Clarity','You want to see how people use a page','Free, no traffic limit','Recordings and heatmaps show where people tap, scroll and give up.','It shows behaviour. It does not tell you which ad made money.'],

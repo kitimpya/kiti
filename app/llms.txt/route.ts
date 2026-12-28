@@ -1,4 +1,4 @@
-import {HOME} from '../../lib/config';import {PAGES,under,type P} from '../../lib/pages';
+import {HOME} from '../../lib/config';import {PLANS} from '../../content/plans';import {PAGES,under,type P} from '../../lib/pages';
 export const dynamic='force-static';
 const line=(p:P)=>`- [${p.name}](${HOME}${p.path}): ${p.about}`;
 /** A plain map of the website for AI assistants (llmstxt.org). Google Search does not use it. */
@@ -9,7 +9,7 @@ export function GET(){const main=PAGES.filter(p=>!p.parent&&p.path!=='/'),hubs=m
 
 Facts:
 - A website owner adds one line of code. The script is under 2 KB.
-- It costs KES 0 today. No card is needed.
+- Price: ${PLANS.map(p=>`${p.name} KES ${p.price.toLocaleString('en')} a month (${p.sites}, ${p.visits})`).join('; ')}. Yearly is ten months. 14-day free trial, no card.
 - It names visits from Google, Facebook, Instagram, TikTok, WhatsApp, ChatGPT, Claude, Gemini, Perplexity and more.
 - It does not see names, phone numbers or emails. County is an estimate, and mobile data often shows Nairobi.
 - M-Pesa sales are linked when they are paid through Paystack. Payments straight to a Till or Paybill are not.

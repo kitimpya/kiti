@@ -1,4 +1,4 @@
 'use client';
-import {useState} from 'react';
+import {useState} from 'react';import {ArrowRightIcon,GlobeIcon} from '@primer/octicons-react';import {TRIAL} from '../content/plans';
 /** Remembers the website typed on the home page, so it is filled in after the account is made. */
-export function StartForm({id}:{id:string}){const [v,setV]=useState('');return <form className="start" onSubmit={e=>{e.preventDefault();try{localStorage.setItem('kiti-site',v.trim())}catch{}location.href='/signup'}}><label className="sr" htmlFor={id}>Your website address</label><input id={id} value={v} onChange={e=>setV(e.target.value)} placeholder="yourwebsite.co.ke" autoCapitalize="none" autoComplete="url" inputMode="url"/><button className="primary">Add my website</button></form>}
+export function StartForm({id}:{id:string}){const [v,setV]=useState('');return <><form className="start" onSubmit={e=>{e.preventDefault();try{localStorage.setItem('kiti-site',v.trim())}catch{}location.href='/signup'}}><label className="sr" htmlFor={id}>Your website address</label><GlobeIcon size={20}/><input id={id} value={v} onChange={e=>setV(e.target.value)} placeholder="yourwebsite.co.ke" autoCapitalize="none" autoComplete="url" inputMode="url"/><button className="primary">Add my website<ArrowRightIcon size={16}/></button></form><p className="trial">{TRIAL}</p></>}
