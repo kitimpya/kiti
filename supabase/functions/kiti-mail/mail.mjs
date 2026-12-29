@@ -18,8 +18,9 @@ export function render({subject,title,preview,body,foot,stop}){
   return {subject:one(subject),html,text:[title,...body.map(([k,...x])=>TEXT[k](...x)),foot+(stop?`\nChoose which emails you get: ${stop}`:'')+`\n${HOME}`].filter(Boolean).join('\n\n')};
 }
 /** Emails about signing in. Returns one or two, as [{to, mail}]. */
-export function authMails({user,email_data:d},base){
-  const t=d.email_action_type,link=h=>`${base}/auth/v1/verify?${new URLSearchParams({token:h,type:t,redirect_to:d.redirect_to||HOME+'/app'})}`,to=user.email;
+export function authMails({user,email_data:d}){
+  const t=d.email_action_type,// The link opens kiti.co.ke, the same address the email comes from. Mail apps trust that more than a link to another website.
+    next=String(d.redirect_to||'').startsWith(HOME+'/')?d.redirect_to.slice(HOME.length):'/app',link=h=>`${HOME}/confirm#${new URLSearchParams({h,t,n:next})}`,to=user.email;
   const make=(subject,preview,p,button,hash,foot)=>render({subject:subject,title:button==='Confirm my email'?'Confirm your email':subject.replace(/ (for|in) Kiti$/,''),preview,body:[['p',p],['button',button,link(hash)],['copy',link(hash)]],foot});
   if(t==='signup'||t==='invite'){if(t==='invite'||/[?&]welcome=1/.test(d.redirect_to||''))return [{to,mail:make('Your Kiti account is ready','Choose a password and you are in.','An account was opened for you on Kiti, which shows who visits your website and where they came from. Choose your password to start.','Choose my password',d.token_hash,'If you did not expect this, ignore this email.')}];
     return [{to,mail:make('Confirm your email for Kiti','One tap and your Kiti account is ready.','Thanks for joining Kiti. Confirm this email address and you can add your website.','Confirm my email',d.token_hash,'You got this because someone used this address to join Kiti. If it was not you, ignore this email.')}]}
@@ -64,7 +65,7 @@ export async function handle(req,env,go=fetch){
     const no=(status,message)=>out(status,{error:{http_code:status,message}},status===503?{'Retry-After':'1'}:{});
     if(!env.hook||!env.resend){console.error('RESEND_API_KEY or SEND_EMAIL_HOOK_SECRET is missing');return no(500,'Kiti cannot send emails yet. Try again later.')}
     if(!await signed(env.hook,req.headers,body))return no(401,'Not signed');
-    try{const d=JSON.parse(body),id=req.headers.get('webhook-id');for(const [i,m] of authMails(d,env.url).entries()){const r=await send(go,env.resend,m.to,m.mail,`auth-${id}-${i}`,'',3500);if(!r.ok){console.error('Resend said',r.note);return no(r.status===429||r.status>=500?503:500,'The email could not be sent. Try again in a minute.')}}return out(200)}
+    try{const d=JSON.parse(body),id=req.headers.get('webhook-id');for(const [i,m] of authMails(d).entries()){const r=await send(go,env.resend,m.to,m.mail,`auth-${id}-${i}`,'',3500);if(!r.ok){console.error('Resend said',r.note);return no(r.status===429||r.status>=500?503:500,'The email could not be sent. Try again in a minute.')}}return out(200)}
     catch(e){console.error(e?.name||'error');return no(503,'The email could not be sent. Try again in a minute.')}
   }
   const key=req.headers.get('x-kiti-key')||'';if(!/^[0-9a-f]{64}$/.test(key))return out(404);if(!env.resend){console.error('RESEND_API_KEY is missing');return out(503,{error:'RESEND_API_KEY is missing'})}
