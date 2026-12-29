@@ -25,7 +25,7 @@ const ICON={good:CheckCircleFillIcon,warm:AlertFillIcon,bad:XCircleFillIcon};
 /** Looks at the website and saves the answer. */
 export async function lookAt(id:string):Promise<R>{try{const {data}=await db.auth.getSession();return await fetch('/api/check',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(data.session?.access_token||'')},body:JSON.stringify({site:id})}).then(x=>x.json() as Promise<R>)}catch{return {code:'error'}}}
 /** The small label in the list of websites. */
-export const Verified=({state}:{state?:'yes'|'no'|null})=>state?<Badge className="v-tag" variant={state==='yes'?'success-light':'destructive-light'} size="xl">{state==='yes'?<CheckCircleFillIcon size={12}/>:<XCircleFillIcon size={12}/>}{state==='yes'?'Verified':'Unverified'}</Badge>:null;
+export const Verified=({state}:{state?:'yes'|'no'|null})=>state?<Badge variant={state==='yes'?'success-light':'destructive-light'} size="xl">{state==='yes'?<CheckCircleFillIcon size={12}/>:<XCircleFillIcon size={12}/>}{state==='yes'?'Verified':'Unverified'}</Badge>:null;
 export function Verify({site}:{site:Site}){
   const [busy,setBusy]=useState(false),[out,setOut]=useState<Say|null>(null),[state,setState]=useState(site.check_state||null),running=useRef(false),at=useRef(site.checked_at?Date.parse(site.checked_at):0);
   const go=useCallback(async()=>{if(running.current)return;running.current=true;setBusy(true);const [r,mine]=await Promise.all([lookAt(site.id),call<Site[]>('my_sites').then(l=>l.find(s=>s.id===site.id),()=>undefined)]);

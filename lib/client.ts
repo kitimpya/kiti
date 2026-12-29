@@ -15,12 +15,19 @@ async function ask<T>(fn:string,args:object):Promise<T>{
 }
 /** Answers from this visit to the dashboard. Going back to a page or a date shows them at once, while fresh ones load. Only in this tab, and gone when it closes. */
 const memory=new Map<string,unknown>(),keep=(s:string,d:unknown)=>{memory.delete(s);memory.set(s,d);if(memory.size>60)memory.delete(memory.keys().next().value!)};
-export const forget=()=>memory.clear();
+const SAVED='kiti-memory',KEEP=/^(my_sites|stats|traffic|contacts|insights|learned|pages|visits|funnels|globe_setup|money|my_plan|me)/;
+export const forget=()=>{memory.clear();try{sessionStorage.removeItem(SAVED)}catch{}};
+// Also kept while the page loads again, in this tab only, so the dashboard is there at once and then refreshes itself. Signing out clears it.
+let woken=false;
+function wakeUp(){if(woken)return false;woken=true;addEventListener('pagehide',()=>{try{let left=9e5;const out:[string,unknown][]=[];for(const [k,v] of [...memory].reverse()){if(!KEEP.test(k))continue;const n=JSON.stringify(v).length;if(n>left)continue;left-=n;out.unshift([k,v])}sessionStorage.setItem(SAVED,JSON.stringify({at:Date.now(),out}))}catch{}});
+  try{const s=JSON.parse(sessionStorage.getItem(SAVED)||'null') as {at:number;out:[string,unknown][]}|null;if(s&&Date.now()-s.at<36e5)for(const [k,v] of s.out)if(!memory.has(k))memory.set(k,v)}catch{}return memory.size>0}
 // "The last 7 days" moves by the minute. It is still the same question, so it is remembered by the hour.
 const slotOf=(fn:string,key:string)=>fn+key.replace(/(T\d\d):\d\d:\d\d(\.\d+)?Z/g,'$1');
 /** Loads data, keeps the old data on screen while new data arrives, and can repeat while the page is visible. */
 export function useCall<T>(fn:string,args:object|null,every=0){
-  const key=args?JSON.stringify(args):'',slot=key&&slotOf(fn,key),[got,setGot]=useState<{slot:string;d:T}|null>(null),[error,setError]=useState(''),[done,setDone]=useState(''),turn=useRef(0);
+  const key=args?JSON.stringify(args):'',slot=key&&slotOf(fn,key),[got,setGot]=useState<{slot:string;d:T}|null>(null),[error,setError]=useState(''),[done,setDone]=useState(''),turn=useRef(0),[,poke]=useState(0);
+  // After the first drawing, so the server's page and this one are the same.
+  useEffect(()=>{if(wakeUp()||memory.has(slot))poke(1)},[slot]);
   const held=slot&&got?.slot!==slot&&memory.has(slot)?memory.get(slot) as T:undefined,data=held!==undefined?held:got?got.d:null,busy=!slot||(done!==slot&&held===undefined);
   const load=useCallback(async(quiet=false)=>{if(!key)return;const mine=++turn.current,s=slotOf(fn,key);try{const r=await call<T>(fn,JSON.parse(key));keep(s,r);if(mine===turn.current){setGot({slot:s,d:r});setError('')}}catch(e){if(mine===turn.current&&!quiet)setError((e as Error).message)}if(mine===turn.current)setDone(s)},[fn,key]);
   useEffect(()=>{void load();if(!every)return;const t=setInterval(()=>{if(document.visibilityState==='visible')void load(true)},every);return()=>clearInterval(t)},[load,every]);
@@ -33,6 +40,7 @@ export type Stats={unit:'hour'|'day'|'month';kpi:string;currency:string;timezone
 export type Visit={id:string;visitor_id:string;started_at:string;last_at:string;source:string;channel:string;campaign:string;ad:string;keyword:string;referrer:string;entry:string;exit:string;country:string;region:string;city:string;device:string;os:string;browser:string;pages:number;goals:number;is_returning:boolean;revenue:number;stage?:string;brand?:string;screen?:string;lang?:string;net?:string;battery?:string;scroll?:number;load_ms?:number|null};
 export type Deal={val:string;visits:number;whatsapp:number;calls:number;contacted:number;cart:number;orders:number};
 export type Insight={total:Omit<Deal,'val'>&{visitors:number;scroll:number|null;load:number|null};groups:Record<string,Deal[]|undefined>};
+export type Learned={ready:boolean;kpi:string;visits:number;wins:number;base?:number;at?:string;test?:{visits:number;wins:number;top:number|null;order:number|null};signs?:{f:string;w:number;n:number;k:number;times:number}[]};
 export type Filters=Record<string,string>;
 export function save(name:string,data:string){const u=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 
