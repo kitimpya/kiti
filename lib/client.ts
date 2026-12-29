@@ -26,7 +26,7 @@ export function useCall<T>(fn:string,args:object|null,every=0){
   useEffect(()=>{void load();if(!every)return;const t=setInterval(()=>{if(document.visibilityState==='visible')void load(true)},every);return()=>clearInterval(t)},[load,every]);
   return {data,error,busy,load};
 }
-export type Site={id:string;key:string;name:string;domain:string;timezone:string;currency:string;kpi:string;share_token:string|null;created_at:string;first_event_at:string|null;live:number;today:number};
+export type Site={id:string;key:string;name:string;domain:string;timezone:string;currency:string;kpi:string;share_token:string|null;created_at:string;first_event_at:string|null;live:number;today:number;check_state?:'yes'|'no'|null;check_code?:string|null;checked_at?:string|null;line_seen?:boolean;line_gone_at?:string|null};
 export type Row={val:string;visitors:number;conversions:number;revenue:number};
 export type Kpis={visitors:number;visits:number;pageviews:number;conversions:number;revenue:number|null;bounce:number|null;seconds:number|null};
 export type Stats={unit:'hour'|'day'|'month';kpi:string;currency:string;timezone:string;now:Kpis;before:Kpis|null;live:number;series:{at:string;visitors:number;conversions:number;revenue:number}[];groups:Record<string,Row[]|undefined>;goals:{val:string;total:number;visitors:number}[];unlinked:number;other_currencies:string[]};
