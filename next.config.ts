@@ -11,10 +11,10 @@ const config:NextConfig={output:'standalone',poweredByHeader:false,
   async headers(){return [
     {source:'/k.js',headers:[{key:'Cache-Control',value:'public, max-age=3600, stale-while-revalidate=86400'},{key:'Access-Control-Allow-Origin',value:'*'},{key:'Cross-Origin-Resource-Policy',value:'cross-origin'}]},
     {source:'/:path((?!k\\.js).*)',headers:[{key:'X-Content-Type-Options',value:'nosniff'},{key:'X-Frame-Options',value:'DENY'},{key:'Strict-Transport-Security',value:'max-age=31536000'},{key:'Permissions-Policy',value:'camera=(), microphone=(), geolocation=(), payment=()'},{key:'Cross-Origin-Opener-Policy',value:'same-origin'},{key:'Referrer-Policy',value:'strict-origin-when-cross-origin'}]},
-    {source:'/((?!login|signup|app|admin|share|globe|api|k\\.js|_next).*)',headers:[{key:'Content-Security-Policy',value:open}]},
+    {source:'/((?!login|signup|app|admin|share|globe|emails|api|k\\.js|_next).*)',headers:[{key:'Content-Security-Policy',value:open}]},
     ...['flags','counties','icons','sounds','shots','faces','map','brand'].map(d=>({source:`/${d}/:path*`,headers:[{key:'Cache-Control',value:'public, max-age=604800, stale-while-revalidate=2592000'}]})),
     {source:'/:icon(favicon.ico|favicon-96.png|favicon-192.png|apple-touch-icon.png|icon.svg|logo.png)',headers:[{key:'Cache-Control',value:'public, max-age=86400, stale-while-revalidate=604800'}]},
     {source:'/fonts/:path*',headers:[{key:'Cache-Control',value:'public, max-age=31536000, immutable'}]},
     ...['/app/:path*','/admin'].map(source=>({source,headers:[{key:'X-Robots-Tag',value:'noindex'}]})),
-    ...['/share/:path*','/globe/:path*'].map(source=>({source,headers:[{key:'Referrer-Policy',value:'no-referrer'},{key:'X-Robots-Tag',value:'noindex'}]}))]}};
+    ...['/share/:path*','/globe/:path*','/emails'].map(source=>({source,headers:[{key:'Referrer-Policy',value:'no-referrer'},{key:'X-Robots-Tag',value:'noindex'}]}))]}};
 export default config;

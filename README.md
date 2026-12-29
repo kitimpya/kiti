@@ -45,6 +45,14 @@ In Supabase, Authentication, URL Configuration: set the Site URL to your Kiti ad
 
 `lib/pages.ts` lists every public page. The sitemap files (`/sitemap.xml` lists one file for each group), `llms.txt`, breadcrumbs, structured data, titles and share pictures (`public/og`) come from it. Page text is in `content/` and `app/(site)`. When a page's text changes, change its `date` there. `tests/pages.test.mjs` checks that nothing is missing.
 
+## Emails
+
+All emails are sent with Resend from `notifications@kiti.co.ke`, by the Supabase function in `supabase/functions/kiti-mail`. `mail.mjs` holds the words.
+
+- Sign-in emails: Supabase, Authentication, Hooks, "Send Email" calls the function. The secret of that hook is `SEND_EMAIL_HOOK_SECRET`.
+- Kiti's own emails: `kiti.mail_run()` runs every 5 minutes in the database and calls the function when something is due.
+- Both need `RESEND_API_KEY`. Keep both secrets only in Supabase, Edge Functions, Secrets.
+
 ## Memory
 
 The server runs with a 160 MB limit for JavaScript memory (`npm start` and the Dockerfile). `scripts/pack.mjs` leaves out the image tool Kiti does not use.
@@ -55,4 +63,4 @@ Vercel: import this repository and press Deploy. Docker: `docker build -t kiti .
 
 ## Not built yet
 
-Session replay, Google Search Console, team members, AI crawler tracking, sending the product emails by themselves, charging your own customers.
+Session replay, Google Search Console, team members, AI crawler tracking, charging your own customers.
