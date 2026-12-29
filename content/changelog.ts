@@ -1,5 +1,6 @@
 /** Newest first. Date, headline, what changed. Also change the date of /changelog in lib/pages.ts. */
 export const CHANGES:[string,string,string[]][]=[
+['2026-12-29','A short wait between emails',['After you ask for a sign-in email, a clock shows when you can ask for the next one.','One address gets at most 5 sign-in emails an hour, so nobody can fill your inbox.']],
 ['2026-12-29','Emails from Kiti',['A welcome, your first visitor, a report every Monday, and a note when Kiti stops seeing your website.','A reminder before your time ends, and a message when your payment arrives.','Choose which ones you get in your account, or from the link in any of them.']],
 ['2026-12-29','Verified or Unverified',['Each website now says Verified when the Kiti line is there, and Unverified when it has been removed.','Kiti looks again by itself when you open the list or the settings.']],
 ['2026-12-29','A second opinion on the county',['For visits from Kenya, Kiti can now ask IPGeolocation.io for the county, and falls back to DB-IP.','The privacy page and the wording for your own policy say so.']],

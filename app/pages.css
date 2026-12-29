@@ -6,6 +6,7 @@
 @media(max-width:900px){.auth{grid-template-columns:minmax(0,1fr)}.auth-side{display:none}.auth-main main{align-self:start;padding-top:clamp(28px,8vh,80px)}}
 /* Pages that do not exist, and links that were switched off */
 .lost{--disp:'Mona Sans Variable','Onest Variable',sans-serif;min-height:100dvh;background:#f3f5f1}.lost main{display:grid;justify-items:center;text-align:center;padding:4vh 20px 60px}.lost-art{position:relative;width:min(250px,60vw);aspect-ratio:940/1260}.lost-art .mascot{position:static;width:100%;margin:0}.lost main p{color:var(--soft);font-size:18px;margin-top:12px;max-width:44ch}.lost .row{margin-top:24px;justify-content:center}.lost .btn{min-height:48px;padding:0 20px;font-size:16px}.lost .plain-btn,.plain-btn{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.auth .wait-btn{font-variant-numeric:tabular-nums}.auth .wait-btn:disabled{cursor:not-allowed}
 .auth.one{grid-template-columns:minmax(0,1fr)}.auth.one main{align-self:start;padding-top:clamp(28px,12vh,130px)}.auth.one form .primary{min-height:52px}
 .auth .link{padding:0;border:0;border-radius:4px;background:none;font-weight:600;text-decoration:underline;box-shadow:none;transform:none}
 /* Docs */

@@ -53,6 +53,8 @@ async function send(go,key,to,mail,once,stop,wait){
   const r=await go('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':once},body:JSON.stringify({from:FROM,to:[to],reply_to:REPLY,...mail,...(stop?{headers:{'List-Unsubscribe':`<${HOME}/api/emails?t=${stop}>`,'List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}}:{})}),signal:AbortSignal.timeout(wait)});
   const j=await r.json().catch(()=>({}));/* 409: this one was already sent. */if(r.ok||r.status===409)return {ok:true,note:j.id||'sent before'};return {ok:false,status:r.status,note:`${r.status} ${j.name||''}`.trim()};
 }
+/** Asks the database whether this address may get another email. If that fails, the email goes out, because signing in matters more. */
+async function allowed(go,env,to){if(!env.service)return true;try{const r=await go(`${env.url}/rest/v1/rpc/mail_allow`,{method:'POST',headers:{apikey:env.service,Authorization:'Bearer '+env.service,'Content-Type':'application/json'},body:JSON.stringify({p_to:to}),signal:AbortSignal.timeout(1200)});if(r.ok)return await r.json()!==false;console.error('mail_allow',r.status)}catch(e){console.error('mail_allow',e?.name)}return true}
 const out=(status,o={},h={})=>new Response(JSON.stringify(o),{status,headers:{'Content-Type':'application/json',...h}});
 export async function handle(req,env,go=fetch){
   if(req.method!=='POST')return out(405);const body=await req.text();if(body.length>100000)return out(413);
@@ -60,7 +62,9 @@ export async function handle(req,env,go=fetch){
     const no=(status,message)=>out(status,{error:{http_code:status,message}},status===503?{'Retry-After':'1'}:{});
     if(!env.hook||!env.resend){console.error('RESEND_API_KEY or SEND_EMAIL_HOOK_SECRET is missing');return no(500,'Kiti cannot send emails yet. Try again later.')}
     if(!await signed(env.hook,req.headers,body))return no(401,'Not signed');
-    try{const d=JSON.parse(body),id=req.headers.get('webhook-id');for(const [i,m] of authMails(d).entries()){const r=await send(go,env.resend,m.to,m.mail,`auth-${id}-${i}`,'',3500);if(!r.ok){console.error('Resend said',r.note);return no(r.status===429||r.status>=500?503:500,'The email could not be sent. Try again in a minute.')}}return out(200)}
+    try{const d=JSON.parse(body),id=req.headers.get('webhook-id');for(const [i,m] of authMails(d).entries()){
+      // Too many to one address: say nothing, so nobody can learn from it who has an account.
+      if(!await allowed(go,env,m.to)){console.warn('Too many emails to one address');continue}const r=await send(go,env.resend,m.to,m.mail,`auth-${id}-${i}`,'',3000);if(!r.ok){console.error('Resend said',r.note);return no(r.status===429||r.status>=500?503:500,'The email could not be sent. Try again in a minute.')}}return out(200)}
     catch(e){console.error(e?.name||'error');return no(503,'The email could not be sent. Try again in a minute.')}
   }
   const key=req.headers.get('x-kiti-key')||'';if(!/^[0-9a-f]{64}$/.test(key))return out(404);if(!env.resend){console.error('RESEND_API_KEY is missing');return out(503,{error:'RESEND_API_KEY is missing'})}
