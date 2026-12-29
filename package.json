@@ -19,6 +19,7 @@
     "@primer/octicons-react": "^19.44.0",
     "@supabase/auth-js": "2.121.0",
     "d3-geo": "3.1.2",
+    "jpeg-js": "0.4.4",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
