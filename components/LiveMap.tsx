@@ -51,7 +51,7 @@ export function LiveMap({people,taps,count,site,startFull=false,onExit,sample=fa
     for(const v of list.current){const l=where(v);if(!l)continue;const key=v.country==='KE'&&v.region?v.region:v.country;let c=spotted.get(key);if(!c){const [x,y,z]=spot(l);if(z<.02)continue;c={keys:[key],at:l,x,y,z,ids:[],n:crowd.current.get(key)||0,open:false};spotted.set(key,c)}c.ids.push(v.visitor)}
     const groups:Crowd[]=gather([...spotted.values()],px,(key:string)=>opened.current===key?Infinity:(m.kenya.find(c=>c.name===key)?.wide||0)*RAD*R*.72);
     const on=new Set<string>(),pull=1-Math.exp(-dt/90);let by:[number,number]|null=null;held3.current.clear();
-    for(const c of groups){const lead=c.ids.includes(chosen.current)?chosen.current:c.ids[c.ids.length-1]!,row=[lead,...c.ids.filter((i:string)=>i!==lead).reverse()];
+    for(const c of groups){const lead=!c.open&&c.ids.includes(chosen.current)?chosen.current:c.ids[c.ids.length-1]!,row=[lead,...c.ids.filter((i:string)=>i!==lead).reverse()];
       row.forEach((id,i)=>{const el=marks.current.get(id);if(!el)return;held3.current.set(id,c);const [ox,oy]=c.open?ringSpot(i,px+3) as [number,number]:[0,0],seen=c.open?i<RING:!i;let o=place.current.get(id);
         // Kept as a distance from the group, so faces do not lag behind while the globe turns.
         if(!o||!dt)place.current.set(id,o={x:ox,y:oy});else{o.x+=(ox-o.x)*pull;o.y+=(oy-o.y)*pull;if(Math.abs(ox-o.x)+Math.abs(oy-o.y)>.4)moving=true}const x=c.x+o.x,y=c.y+o.y;if(!seen&&Math.hypot(o.x,o.y)<2)return;on.add(id);
@@ -154,7 +154,7 @@ export function LiveMap({people,taps,count,site,startFull=false,onExit,sample=fa
   const choose=(id:string)=>{hover.current=false;setNote(null);setPick(pick===id?'':id);used.current=Date.now();still();kick()};
   /** A group opens. A single face, or a face in an open ring, shows its card. */
   const press=(id:string)=>{const c=held3.current.get(id);if(!c||c.open||c.n<2||pick===id){choose(id);return}setNote(null);setPick('');used.current=Date.now();
-    if(c.keys.length>1){opened.current='';go(c.at[0]!,c.at[1]!,clamp(cam.current.k*2.4,low(),MAX))}else if(map.current?.kenya.some(k=>k.name===c.keys[0]))visit(c.keys[0]!);else{opened.current=c.keys[0]!;go(c.at[0]!,c.at[1]!,Math.max(cam.current.k,3))}};
+    /* Places that overlap: open the one with most of the people, or come closer when it is a mix. */if(c.keys.length>1&&(crowd.current.get(c.keys[0]!)||0)<c.n*.6){opened.current='';go(c.at[0]!,c.at[1]!,clamp(cam.current.k*2.4,low(),MAX))}else if(map.current?.kenya.some(k=>k.name===c.keys[0]))visit(c.keys[0]!);else{opened.current=c.keys[0]!;go(c.at[0]!,c.at[1]!,Math.max(cam.current.k,3))}};
   const keys=(e:React.KeyboardEvent)=>{const s=12/cam.current.k,c=cam.current,m:Record<string,[number,number]>={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[0,s],ArrowDown:[0,-s]},d=m[e.key];if(d){e.preventDefault();used.current=Date.now();go(c.lon+d[0],clamp(c.lat+d[1],-85,85),c.k,260)}else if(e.key==='+'||e.key==='=')zoom(1.5);else if(e.key==='-')zoom(1/1.5)};
 
   const lastSeen=useRef<Person|null>(null);useEffect(()=>{kick();const el=card.current;if(!el)return;/* The card grows when its numbers arrive, so it is placed again. */const o=new ResizeObserver(()=>kick());o.observe(el);return()=>o.disconnect()},[pick,kick]);
