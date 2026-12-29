@@ -5,13 +5,13 @@ const data=(t,x={})=>({user:{email:'a@example.test',new_email:x.new_email},email
 const fake=(status=200)=>{const seen=[];return {seen,go:async(u,o)=>{seen.push({u,o,b:JSON.parse(o.body)});return new Response(JSON.stringify({id:'e1'}),{status})}}};
 test('sign-in emails go to Resend from the notifications address, only when Supabase signed them',async()=>{
   const f=fake();assert.equal((await handle(hook(data('signup')),env,f.go)).status,200);const m=f.seen[0];assert.equal(m.u,'https://api.resend.com/emails');assert.equal(m.b.from,'Kiti <notifications@kiti.co.ke>');assert.equal(FROM,m.b.from);assert.deepEqual(m.b.to,['a@example.test']);
-  const link=`${U}/auth/v1/verify?token=HASH&type=signup&redirect_to=https%3A%2F%2Fwww.kiti.co.ke%2Fapp`;assert.ok(m.b.text.includes(link));assert.ok(m.b.html.includes(link.replaceAll('&','&amp;')));assert.equal(m.o.headers['Idempotency-Key'],'auth-msg_1-0');
+  const link='https://www.kiti.co.ke/confirm#h=HASH&t=signup&n=%2Fapp';assert.ok(m.b.text.includes(link));assert.ok(m.b.html.includes(link.replaceAll('&','&amp;')));assert.doesNotMatch(m.b.html,/supabase/);assert.equal(m.o.headers['Idempotency-Key'],'auth-msg_1-0');
   for(const bad of [hook(data('signup'),{secret:Buffer.from('another-secret-of-32-characters!')}),hook(data('signup'),{ts:Math.floor(Date.now()/1000)-900})])assert.equal((await handle(bad,env,f.go)).status,401);assert.equal(f.seen.length,1);
   assert.equal((await handle(hook(data('signup')),{...env,hook:''},f.go)).status,500);assert.equal((await handle(hook(data('signup')),env,fake(500).go)).status,503);assert.equal((await handle(hook(data('signup')),env,fake(403).go)).status,500);
   assert.equal((await handle(new Request(U,{method:'POST',body:'{}'}),env,f.go)).status,404);assert.equal((await handle(new Request(U),env,f.go)).status,405);
 });
 test('each kind of sign-in email has the right person and link',()=>{
-  const two=authMails(data('email_change',{new_email:'b@example.test',token_hash:'NEW',token_hash_new:'OLD'}),U);assert.deepEqual(two.map(x=>[x.to,/token=(\w+)/.exec(x.mail.text)[1]]),[['a@example.test','OLD'],['b@example.test','NEW']]);
+  const two=authMails(data('email_change',{new_email:'b@example.test',token_hash:'NEW',token_hash_new:'OLD'}),U);assert.deepEqual(two.map(x=>[x.to,/#h=(\w+)/.exec(x.mail.text)[1]]),[['a@example.test','OLD'],['b@example.test','NEW']]);
   assert.match(authMails(data('signup',{redirect_to:'https://www.kiti.co.ke/login?welcome=1'}),U)[0].mail.text,/Choose my password/);assert.match(authMails(data('reauthentication'),U)[0].mail.text,/123456/);
   for(const t of ['recovery','magiclink','invite','password_changed_notification','something_new']){const [m]=authMails(data(t),U);assert.ok(m.mail.subject&&m.mail.html.length<20000,t)}
 });

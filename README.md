@@ -47,7 +47,7 @@ In Supabase, Authentication, URL Configuration: set the Site URL to your Kiti ad
 
 ## Emails
 
-All emails are sent with Resend from `notifications@kiti.co.ke`, by the Supabase function in `supabase/functions/kiti-mail`. `mail.mjs` holds the words.
+All emails are sent with Resend from `notifications@kiti.co.ke`, by the Supabase function in `supabase/functions/kiti-mail`. `mail.mjs` holds the words. The emails are plain on purpose, because a new sender with a heavy design lands in spam more easily.
 
 - Sign-in emails: Supabase, Authentication, Hooks, "Send Email" calls the function. The secret of that hook is `SEND_EMAIL_HOOK_SECRET`.
 - Kiti's own emails: `kiti.mail_run()` runs every 5 minutes in the database and calls the function when something is due.
