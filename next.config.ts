@@ -3,6 +3,8 @@ import type {NextConfig} from 'next';
 const home=process.env.NEXT_PUBLIC_KITI_URL||'https://www.kiti.co.ke',data=process.env.NEXT_PUBLIC_SUPABASE_URL||'https://mploxsxrxxljmrdqfnai.supabase.co';
 const open=`default-src 'self'; script-src 'self' 'unsafe-inline' ${home}${process.env.NODE_ENV==='development'?" 'unsafe-eval'":''}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ${home} ${data}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
 const config:NextConfig={output:'standalone',poweredByHeader:false,
+  // Titles and preview pictures always go in the head. Otherwise apps Next.js does not know, such as Viber and Bluesky, get them too late.
+  htmlLimitedBots:/./,
   // Less memory: images are already the right size, so the 45 MB image tool stays out, pages load when first asked for, and the page cache is small.
   images:{unoptimized:true},outputFileTracingExcludes:{'/*':['node_modules/@img/**','node_modules/sharp/**']},cacheMaxMemorySize:8*1024*1024,experimental:{preloadEntriesOnStart:false},
   async redirects(){return [{source:'/login',has:[{type:'query',key:'new'}],destination:'/signup',permanent:false},{source:'/docs',destination:'/documentation',permanent:true}]},

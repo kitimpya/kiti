@@ -88,3 +88,4 @@ MIT License, Copyright (c) 2023 LobeHub. The logos belong to their companies and
 Headline font: Mona Sans, SIL Open Font License 1.1. Visitor sounds: made for Kiti by scripts/build-sounds.py. Water drop sounds: supplied by the owner of Kiti.
 Text font: Onest, SIL Open Font License 1.1. Both licences are in `public/fonts`.
 World shapes on the live map: Natural Earth (public domain) through world-atlas and sane-topojson. Land and sea pictures: made from NASA Blue Marble and height pictures (public domain) through three-globe. Globe drawing: d3-geo, ISC licence, Copyright Mike Bostock.
+Link preview pictures: jpeg-js, BSD 3-Clause licence, Copyright Eugene Ware and contributors, Adobe Systems and the PDF.js authors.

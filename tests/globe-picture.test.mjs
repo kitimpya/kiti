@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import jpeg from 'jpeg-js';import {crowds,fit,globePicture} from '../lib/globe-picture.mjs';
+const v=(n,country,k='')=>Array.from({length:n},(_,i)=>({visitor:country+k+i,country}));
+test('the preview picture is the right size, small enough for WhatsApp, and different for each website',()=>{const draw=x=>globePicture({count:3,visitors:v(3,'KE'),...x}),a=draw({domain:'shop.co.ke'}),im=jpeg.decode(a,{useTArray:true});assert.deepEqual([im.width,im.height],[1200,630]);assert.ok(a.length<300000,a.length);assert.notDeepEqual(a,draw({domain:'other.co.ke'}));assert.ok(globePicture({domain:'x'.repeat(200)+'.co.ke',count:0,visitors:[]}).length)});
+test('faces stand together by country, and people on the far side or in unknown places are left out',()=>{const c=crowds([...v(4,'KE'),...v(1,'GB'),...v(2,'NZ'),...v(1,'')]);assert.deepEqual(c.map(x=>[x.keys[0],x.n]),[['KE',4],['GB',1]]);assert.equal(c[0].ids[0],'KE0')});
+test('long names are cut',()=>{assert.equal(fit('kiti.co.ke',500),'kiti.co.ke');assert.match(fit('a'.repeat(200),300),/^a{5,}…$/)});
