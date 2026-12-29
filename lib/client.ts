@@ -1,5 +1,5 @@
 'use client';
-import {AuthClient} from '@supabase/auth-js';import {useCallback,useEffect,useRef,useState} from 'react';import {SUPABASE_KEY,SUPABASE_URL} from './config';
+import {AuthClient} from '@supabase/auth-js';import {useCallback,useEffect,useRef,useState} from 'react';import {SUPABASE_KEY,SUPABASE_URL} from './config';import {clock} from './wait.mjs';import {sentTo,waitFor} from './use-wait';
 // Kiti needs sign-in and function calls only, so it leaves out the rest of the Supabase toolkit. Sessions are saved under the same name as before.
 const open=(extra:object={})=>new AuthClient({url:SUPABASE_URL+'/auth/v1',headers:{apikey:SUPABASE_KEY},storageKey:`sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`,autoRefreshToken:true,persistSession:true,detectSessionInUrl:true,flowType:'implicit',...extra});
 export const db={auth:open()};
@@ -38,6 +38,6 @@ export function save(name:string,data:string){const u=URL.createObjectURL(new Bl
 export async function invite(email:string){
   const side=open({persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'kiti-invite'}),secret=Array.from(crypto.getRandomValues(new Uint8Array(30)),x=>x.toString(36).padStart(2,'0')).join('')+'Aa1!';
   const {data,error}=await side.signUp({email,password:secret,options:{emailRedirectTo:location.origin+'/login?welcome=1'}});if(error)throw Error(/rate limit/i.test(error.message)?'Too many emails were sent this hour. Try again later.':error.message);
-  if(data.user&&!data.user.identities?.length)throw Error('That email already has an account.');
+  if(data.user&&!data.user.identities?.length)throw Error('That email already has an account.');sentTo(email);
 }
-export async function inviteAgain(email:string){const {error}=await db.auth.resend({type:'signup',email,options:{emailRedirectTo:location.origin+'/login?welcome=1'}});if(error)throw Error(/rate limit|security purposes/i.test(error.message)?'Wait a minute before sending it again.':error.message)}
+export async function inviteAgain(email:string){const s=waitFor(email);if(s)throw Error(`This person just got an email. Send the next one in ${clock(s)}.`);const {error}=await db.auth.resend({type:'signup',email,options:{emailRedirectTo:location.origin+'/login?welcome=1'}});if(error)throw Error(/rate limit|security purposes/i.test(error.message)?'Wait a minute before sending it again.':error.message);sentTo(email)}

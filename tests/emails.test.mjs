@@ -38,3 +38,11 @@ test('Kiti writes each email once, and people can stop them',async()=>{
   // Never more than 70 a day.
   await db.query("insert into kiti.mail(user_id,kind,mark,state,sent_at) select $1,'paid','z'||g,'sent',now() from generate_series(1,70) g",[OWNER]);await db.query("insert into kiti.mail(user_id,kind,mark) values($1,'plan_soon','late')",[OWNER]);assert.deepEqual(await call(db,'mail_take',{p_key:key}),[]);
 });
+test('one address gets 5 sign-in emails an hour, and nobody is told',async()=>{
+  const db=await freshDb();let sent=0;const go=async(u,o)=>{if(u.includes('resend')){sent++;return new Response('{"id":"e"}')}return new Response(JSON.stringify((await db.query('select public.mail_allow($1) r',[JSON.parse(o.body).p_to])).rows[0].r))},e={...env,service:'s'};
+  for(let i=0;i<7;i++){const r=await handle(hook({...data('recovery'),user:{email:i%2?'a@example.test':' A@Example.test'}}),e,go);assert.equal(r.status,200);assert.equal(await r.text(),'{}')}assert.equal(sent,5);
+  await handle(hook({...data('recovery'),user:{email:'b@example.test'}}),e,go);assert.equal(sent,6);assert.equal((await db.query("select count(*)::int n from kiti.mail_sends where encode(who,'escape') like '%example%'")).rows[0].n,0);
+  await assert.rejects(call(db,'mail_allow',{p_to:'x'}));await assert.rejects(call(db,'mail_allow',{p_to:'x'},OWNER));
+  // A database that does not answer must not stop anyone from signing in.
+  const down=async u=>u.includes('resend')?(sent++,new Response('{}')):new Response('',{status:500});await handle(hook(data('signup')),e,down);assert.equal(sent,7);
+});
