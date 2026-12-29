@@ -38,3 +38,4 @@ body:has(.shell){background:#f1f4ee}.shell{--disp:'Mona Sans Variable','Onest Va
 @media(max-width:1000px){.pick-plan{grid-template-columns:minmax(0,1fr)}.plan-now{grid-template-columns:minmax(0,1fr)}.shell .stats.four-up{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.plan-note{flex-wrap:wrap}.plan-note span{flex-basis:70%}.plan-note .btn{width:100%;justify-content:center;min-height:44px}}
 .finder{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.finder p{flex:1 1 320px;margin:0}
+.verify .v-state{display:inline-flex;justify-content:center;align-items:center;gap:8px;min-height:42px;padding:0 16px;border-radius:12px;font-weight:700}.v-state.yes{background:var(--goodbg);color:#0c6b3a}.v-state.no{background:#fdecea;color:var(--bad)}.site-card header>div{min-width:0;flex:1}.v-tag{margin-left:auto}
