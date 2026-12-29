@@ -37,7 +37,7 @@ export function save(name:string,data:string){const u=URL.createObjectURL(new Bl
 /** Super admin: opens an account for someone. They choose their own password from the email, so nobody else ever knows it. */
 export async function invite(email:string){
   const side=open({persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'kiti-invite'}),secret=Array.from(crypto.getRandomValues(new Uint8Array(30)),x=>x.toString(36).padStart(2,'0')).join('')+'Aa1!';
-  const {data,error}=await side.signUp({email,password:secret,options:{emailRedirectTo:location.origin+'/login?welcome=1'}});if(error)throw Error(/rate limit/i.test(error.message)?'Supabase has sent too many emails this hour. Connect your own email sender, or try again later.':error.message);
+  const {data,error}=await side.signUp({email,password:secret,options:{emailRedirectTo:location.origin+'/login?welcome=1'}});if(error)throw Error(/rate limit/i.test(error.message)?'Too many emails were sent this hour. Try again later.':error.message);
   if(data.user&&!data.user.identities?.length)throw Error('That email already has an account.');
 }
 export async function inviteAgain(email:string){const {error}=await db.auth.resend({type:'signup',email,options:{emailRedirectTo:location.origin+'/login?welcome=1'}});if(error)throw Error(/rate limit|security purposes/i.test(error.message)?'Wait a minute before sending it again.':error.message)}
