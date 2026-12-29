@@ -30,7 +30,9 @@ export type Site={id:string;key:string;name:string;domain:string;timezone:string
 export type Row={val:string;visitors:number;conversions:number;revenue:number};
 export type Kpis={visitors:number;visits:number;pageviews:number;conversions:number;revenue:number|null;bounce:number|null;seconds:number|null};
 export type Stats={unit:'hour'|'day'|'month';kpi:string;currency:string;timezone:string;now:Kpis;before:Kpis|null;live:number;series:{at:string;visitors:number;conversions:number;revenue:number}[];groups:Record<string,Row[]|undefined>;goals:{val:string;total:number;visitors:number}[];unlinked:number;other_currencies:string[]};
-export type Visit={id:string;visitor_id:string;started_at:string;last_at:string;source:string;channel:string;campaign:string;ad:string;keyword:string;referrer:string;entry:string;exit:string;country:string;region:string;city:string;device:string;os:string;browser:string;pages:number;goals:number;is_returning:boolean;revenue:number};
+export type Visit={id:string;visitor_id:string;started_at:string;last_at:string;source:string;channel:string;campaign:string;ad:string;keyword:string;referrer:string;entry:string;exit:string;country:string;region:string;city:string;device:string;os:string;browser:string;pages:number;goals:number;is_returning:boolean;revenue:number;stage?:string;brand?:string;screen?:string;lang?:string;net?:string;battery?:string;scroll?:number;load_ms?:number|null};
+export type Deal={val:string;visits:number;whatsapp:number;calls:number;contacted:number;cart:number;orders:number};
+export type Insight={total:Omit<Deal,'val'>&{visitors:number;scroll:number|null;load:number|null};groups:Record<string,Deal[]|undefined>};
 export type Filters=Record<string,string>;
 export function save(name:string,data:string){const u=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 

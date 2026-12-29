@@ -10,7 +10,7 @@ One line on a customer's website:
 
 ## How it works
 
-1. `public/k.js` (built from `tracker/k.js`, under 2 KB compressed) sends pages and goals to `/api/event`.
+1. `public/k.js` (built from `tracker/k.js`, under 3 KB compressed) sends pages and goals to `/api/event`.
 2. The server names the source, the place and the phone, drops the internet address, and calls one database function, `collect`.
 3. The dashboard reads through database functions that check who is asking. Tables are in a private schema and cannot be read from outside.
 

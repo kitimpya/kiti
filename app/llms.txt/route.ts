@@ -8,7 +8,7 @@ export function GET(){const main=PAGES.filter(p=>!p.parent&&p.path!=='/'),hubs=m
 > Kiti is website analytics made in Kenya. It shows where each visitor came from, which county they are in, whether they tapped WhatsApp or Call, and which source brought sales paid through Paystack, including M-Pesa.
 
 Facts:
-- A website owner adds one line of code. The script is under 2 KB.
+- A website owner adds one line of code. The script is under 3 KB.
 - Price: ${PLANS.map(p=>`${p.name} KES ${p.price.toLocaleString('en')} a month (${p.sites}, ${p.visits})`).join('; ')}. Yearly is ten months. 14-day free trial, no card.
 - It names visits from Google, Facebook, Instagram, TikTok, WhatsApp, ChatGPT, Claude, Gemini, Perplexity and more.
 - It does not see names, phone numbers or emails. County is an estimate, and mobile data often shows Nairobi.
