@@ -2,7 +2,7 @@
 
 Kiti includes code copied and changed from these projects. Both use the MIT licence.
 
-## github.com/shadcnspace/shadcnspace (chart, card, chart layouts, dashboard menu)
+## github.com/shadcnspace/shadcnspace (chart and dashboard menu layouts)
 
 MIT License
 
@@ -14,7 +14,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-## github.com/keenthemes/reui (badge, timeline)
+## github.com/keenthemes/reui (badge names and layout)
 
 MIT License
 
@@ -85,6 +85,6 @@ SOFTWARE.
 
 MIT License, Copyright (c) 2023 LobeHub. The logos belong to their companies and are used only to name where a visit came from.
 
-Headline font: Mona Sans, SIL Open Font License 1.1. Visitor sounds: made for Kiti by scripts/build-sounds.py.
+Headline font: Mona Sans, SIL Open Font License 1.1. Visitor sounds: made for Kiti by scripts/build-sounds.py. Water drop sounds: supplied by the owner of Kiti.
 Text font: Onest, SIL Open Font License 1.1. Both licences are in `public/fonts`.
 World shapes on the live map: Natural Earth (public domain) through world-atlas and sane-topojson. Land and sea pictures: made from NASA Blue Marble and height pictures (public domain) through three-globe. Globe drawing: d3-geo, ISC licence, Copyright Mike Bostock.

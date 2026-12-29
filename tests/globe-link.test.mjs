@@ -13,9 +13,11 @@ test('the globe link is off at first, belongs to the owner, and dies when it is 
 });
 test('the guess on the card comes from real visits, and waits until there are enough',async()=>{
   const card=v=>call(db,'visitor_card',{p_site:site,p_visitor:id(v)},OWNER);let c=await card(1);assert.equal(c.chance,null);assert.equal(c.did,true);assert.equal(c.visits,1);assert.equal(await card(999),null);
-  for(let v=100;v<160;v++){const good=v<140;await send(v,{source:good?'Google Ads':'Facebook'});if(good){await send(v);if(v<120)await send(v,{kind:'goal',name:'call_click'})}}
-  await send(200);await send(200);await send(201,{source:'Facebook'});const a=await card(200),b=await card(201);
-  assert.equal(a.did,false);assert.equal(a.near,'source');assert.ok(a.chance>a.usual,JSON.stringify(a));assert.equal(b.near,'pages');assert.ok(b.chance<=a.chance);assert.ok(a.usual>.3&&a.usual<.4);assert.equal(a.worth,null);
+  // 160 visits: Google Ads visitors who look at a product contact often, the others hardly ever.
+  for(let v=100;v<260;v++){const good=v%4===0;await send(v,{source:good?'Google Ads':'Facebook'});if(good){await send(v,{path:'/product/drill'});if(v%16)await send(v,{kind:'goal',name:'call_click'})}}
+  assert.equal((await card(100)).chance,null);await db.query("update kiti.sessions set started_at=started_at-interval '2 hours', last_at=last_at-interval '2 hours'");assert.ok((await db.query('select kiti.learn_all() n')).rows[0].n>=1);
+  await send(300,{source:'Google Ads'});await send(300,{path:'/product/drill'});await send(301,{source:'Facebook'});const a=await card(300),b=await card(301);assert.equal(a.did,false);assert.ok(a.chance>a.usual*2,JSON.stringify(a));assert.ok(b.chance<a.usual/3,JSON.stringify(b));assert.ok(a.usual>.1&&a.usual<.25);assert.equal(a.worth,null);assert.ok(a.why.some(x=>x[0]==='did=product'&&x[1]>0));
+  const l=await call(db,'live',{p_site:site},OWNER);assert.equal(l.visitors.find(x=>x.visitor===id(300)).chance,a.chance);const k=await call(db,'learned',{p_site:site},OWNER);assert.equal(k.ready,true);assert.equal(k.wins,31);assert.ok(k.signs[0].times>1&&k.signs.at(-1).times<1);
 });
 test('names are friendly, steady and well mixed',()=>{assert.equal(nick(id(1)),nick(id(1)));assert.match(nick(id(5)),/^[A-Z][a-z]+ [A-Z][a-z]+$/);assert.ok(new Set(Array.from({length:3000},(_,i)=>nick(id(i)))).size>1050)});
 test('music links: YouTube and YouTube Music only',async()=>{
