@@ -1,5 +1,5 @@
 'use client';
-import {useState} from 'react';import {call,useCall} from '../lib/client';import type {Detail} from './PersonCard';import {ago,country,countyFlag,goalName,num,person} from '../lib/words.mjs';import {Mark,Place} from './Bits';import {PageLink} from './PageLink';import dynamic from 'next/dynamic';import {faceOf} from '../lib/faces.mjs';import {usePages} from './Pager';import {Journey} from './Visits';import {Wait} from './Wait';
+import {useState} from 'react';import {call,useCall} from '../lib/client';import type {Detail} from './PersonCard';import {ago,country,countyFlag,goalName,num,person} from '../lib/words.mjs';import {Mark,Place} from './Bits';import {PageLink} from './PageLink';import dynamic from 'next/dynamic';import {faceOf} from '../lib/faces.mjs';import {usePages} from './Pager';import {Journey} from './Journey';import {Wait} from './Wait';
 type V={visitor:string;page:string;source:string;campaign:string;country:string;region:string;city:string;device:string;os:string;browser:string;pages:number;goals:number;returning:boolean;started_at:string;last_at:string};
 type L={count:number;visitors:V[];minutes:number[];recent:{at:string;kind:string;name:string;path:string;visitor:string;source:string;region:string;country:string}[]};
 // A simple rule, not a prediction: a goal, or a longer look, means more interest.

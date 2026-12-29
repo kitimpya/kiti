@@ -1,4 +1,8 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {existsSync,readFileSync} from 'node:fs';import {FACES,faceOf,spread} from '../lib/faces.mjs';import {COUNTY_LIST} from '../lib/words.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {existsSync,readFileSync} from 'node:fs';import {FACES,faceOf,RING,gather,ringSpot} from '../lib/faces.mjs';import {COUNTY_LIST} from '../lib/words.mjs';
 test('every face exists, a visitor keeps one, and all are used',()=>{for(let i=1;i<=FACES;i++)assert.ok(existsSync(`public/faces/${i}.webp`));assert.equal(faceOf('abc'),faceOf('abc'));const s=new Set(Array.from({length:4000},(_,i)=>faceOf(i+'-0000-4000')));assert.equal(s.size,FACES)});
-test('markers in one place move apart',()=>{const d=spread(Array.from({length:12},()=>({x:0,y:0})),46,200);for(let i=0;i<12;i++)for(let j=i+1;j<12;j++)assert.ok(Math.hypot(d[i].x-d[j].x,d[i].y-d[j].y)>43)});
+test('people in one place are one face with a number, and open into a ring without touching',()=>{
+  const at=Array.from({length:RING},(_,i)=>ringSpot(i,31));for(let i=0;i<RING;i++)for(let j=i+1;j<RING;j++)assert.ok(Math.hypot(at[i][0]-at[j][0],at[i][1]-at[j][1])>30,i+' '+j);
+  const c=(k,x,n)=>({keys:[k],at:[0,0],x,y:0,z:1,ids:Array.from({length:n},(_,i)=>k+i),n,open:false}),far=gather([c('Kiambu',10,1),c('Nairobi',0,9),c('Mombasa',90,2)],28,()=>20);
+  assert.deepEqual(far.map(g=>[g.keys,g.n,g.open]),[[['Nairobi','Kiambu'],10,false],[['Mombasa'],2,false]]);assert.equal(far[0].ids.at(-1),'Nairobi8');
+  assert.deepEqual(gather([c('Nairobi',0,9),c('Kisumu',300,1)],28,()=>400).map(g=>g.open),[true,false])});
 test('the map knows every county and the big countries',()=>{const m=JSON.parse(readFileSync('public/map/world.json','utf8')),k=new Set(m.kenya.map(x=>x[0]));for(const c of COUNTY_LIST)assert.ok(k.has(c),c);const n=m.kenya.find(x=>x[0]==='Nairobi');assert.ok(Math.abs(n[1]-36.85)<.1&&Math.abs(n[2]+1.3)<.1);for(const c of ['KE','UG','TZ','US','GB','AE','IN','CN','SG','MU'])assert.ok(m.world.some(x=>x[0]===c),c)});
